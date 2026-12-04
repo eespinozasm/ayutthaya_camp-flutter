@@ -221,28 +221,8 @@ class PaymentService {
         debugPrint('✅ Usuario actualizado a estado "pending"');
       }
 
-      // Notificar a admins sobre nuevo pago pendiente
-      try {
-        final paymentTypeText = type == PaymentType.enrollment
-            ? 'Matrícula'
-            : 'Mensualidad';
-        await NotificationService().sendNotificationToAdmins(
-          title: '💳 Nuevo Comprobante de Pago',
-          body: '$userName subió comprobante de $paymentTypeText - Plan: $plan',
-          data: {
-            'type': 'new_payment',
-            'paymentId': docRef.id,
-            'userId': userId,
-            'paymentType': type.name,
-            'plan': plan,
-            'amount': amount.toString(),
-          },
-        );
-        debugPrint('✅ Notificación de nuevo pago enviada a admins');
-      } catch (e) {
-        debugPrint('⚠️ Error enviando notificación de nuevo pago: $e');
-        // No lanzar error, el pago ya se creó
-      }
+      // La notificación a los admins la genera la Cloud Function
+      // notifyAdminsOnPaymentCreated (el cliente no puede leer `users`).
 
       return docRef.id;
     } catch (e, stackTrace) {

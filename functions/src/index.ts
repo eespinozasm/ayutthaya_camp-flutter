@@ -49,3 +49,13 @@ export {
   processScheduledNotifications,
   cleanupOldNotifications,
 } from "./functions/notifications";
+
+// ============================================================================
+// NOTIFICACIONES A ADMINS (server-side: las reglas impiden que un alumno
+// lea `users`, por eso el fan-out no puede hacerse desde el cliente)
+// ============================================================================
+export {
+  notifyAdminsOnUserCreated,
+  notifyAdminsOnBookingCreated,
+  notifyAdminsOnPaymentCreated,
+} from "./functions/adminNotifications";

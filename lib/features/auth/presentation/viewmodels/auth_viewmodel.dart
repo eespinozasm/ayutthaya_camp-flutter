@@ -238,23 +238,8 @@ class AuthViewModel extends ChangeNotifier {
       _user = cred.user;
       _userRole = 'student';
 
-      // 5. Notificar a admins sobre nuevo registro
-      try {
-        await NotificationService().sendNotificationToAdmins(
-          title: '👤 Nuevo Usuario Registrado',
-          body: '${displayName ?? email} se ha registrado en la aplicación',
-          data: {
-            'type': 'new_user',
-            'userId': cred.user!.uid,
-            'userEmail': email,
-            'userName': displayName ?? '',
-          },
-        );
-        debugPrint('✅ Notificación de nuevo usuario enviada a admins');
-      } catch (e) {
-        debugPrint('⚠️ Error enviando notificación de nuevo usuario: $e');
-        // No lanzar error, el registro ya se completó
-      }
+      // 5. La notificación a los admins la genera la Cloud Function
+      //    notifyAdminsOnUserCreated (el cliente no puede leer `users`).
 
       return true;
     } on FirebaseAuthException catch (e) {

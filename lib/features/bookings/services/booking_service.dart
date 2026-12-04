@@ -180,23 +180,8 @@ class BookingService {
 
         debugPrint('✅ Recordatorios programados para booking: ${docRef.id}');
 
-        // Notificar a admins sobre nueva reserva
-        final formattedDate =
-            '${booking.classDate.day}/${booking.classDate.month}/${booking.classDate.year}';
-        await notificationService.sendNotificationToAdmins(
-          title: '📅 Nueva Reserva de Clase',
-          body:
-              '${booking.userName} se registró a ${booking.scheduleType} - $formattedDate a las ${booking.scheduleTime}',
-          data: {
-            'type': 'new_booking',
-            'bookingId': docRef.id,
-            'userId': booking.userId,
-            'className': booking.scheduleType,
-            'classDate': booking.classDate.toIso8601String(),
-            'classTime': booking.scheduleTime,
-          },
-        );
-        debugPrint('✅ Notificación de nueva reserva enviada a admins');
+        // La notificación a los admins la genera la Cloud Function
+        // notifyAdminsOnBookingCreated (el cliente no puede leer `users`).
       } catch (e) {
         debugPrint(
           '⚠️ Error programando recordatorios o enviando notificaciones: $e',

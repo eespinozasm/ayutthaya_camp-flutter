@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 
+import 'package:ayutthaya_camp/features/announcements/presentation/pages/admin_announcements_page.dart';
+
 import 'admin_create_admin_page.dart';
 
 class AdminPerfilPage extends StatelessWidget {
@@ -92,6 +94,28 @@ class AdminPerfilPage extends StatelessWidget {
                   },
                   icon: const Icon(Icons.person_add_alt_1),
                   label: const Text('Crear administrador'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFFF6A00),
+                    side: const BorderSide(color: Color(0xFFFF6A00)),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Gestión: anuncios a los alumnos
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AdminAnnouncementsPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.campaign_outlined),
+                  label: const Text('Anuncios a alumnos'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFFF6A00),
                     side: const BorderSide(color: Color(0xFFFF6A00)),

@@ -17,6 +17,7 @@ import '../features/payments/viewmodels/payment_viewmodel.dart';
 import '../features/plans/viewmodels/plan_viewmodel.dart';
 import '../features/schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../features/bookings/viewmodels/booking_viewmodel.dart';
+import '../features/announcements/presentation/viewmodels/announcement_viewmodel.dart';
 
 import 'theme.dart';
 
@@ -63,6 +64,11 @@ class App extends StatelessWidget {
         // Booking ViewModel (Firebase directo)
         ChangeNotifierProvider<BookingViewModel>(
           create: (_) => BookingViewModel(),
+        ),
+
+        // Announcement ViewModel (Firebase directo)
+        ChangeNotifierProvider<AnnouncementViewModel>(
+          create: (_) => AnnouncementViewModel(),
         ),
       ],
       child: MaterialApp(

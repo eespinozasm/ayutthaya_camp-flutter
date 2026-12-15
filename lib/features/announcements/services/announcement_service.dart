@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/fcm_tokens.dart';
 import '../models/announcement.dart';
 
 /// Publica anuncios y genera las push a todos los alumnos reutilizando la
@@ -34,18 +35,14 @@ class AnnouncementService {
 
       final emoji = _typeEmoji[announcement.type] ?? '📢';
       for (final student in students.docs) {
-        final fcmToken = student.data()['fcmToken'];
-        if (fcmToken == null) continue;
-
-        await _firestore.collection('notifications').add({
-          'userId': student.id,
-          'fcmToken': fcmToken,
-          'title': '$emoji ${announcement.title}',
-          'body': announcement.message,
-          'data': {'type': 'announcement', 'announcementId': doc.id},
-          'createdAt': FieldValue.serverTimestamp(),
-          'sent': false,
-        });
+        await createPushForUser(
+          _firestore,
+          userId: student.id,
+          userData: student.data(),
+          title: '$emoji ${announcement.title}',
+          body: announcement.message,
+          data: {'type': 'announcement', 'announcementId': doc.id},
+        );
       }
     } catch (e) {
       // El anuncio ya quedó publicado en la app; solo falló el push.

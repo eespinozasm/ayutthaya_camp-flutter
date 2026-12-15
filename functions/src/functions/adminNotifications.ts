@@ -12,6 +12,7 @@
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
+import {collectTokens} from "./fcmTokens";
 
 /**
  * Crea un doc en `notifications` por cada admin con fcmToken.
@@ -43,11 +44,13 @@ async function notifyAdmins(opts: {
       if (!isOwner && !seesAll) continue;
     }
 
-    if (!d.fcmToken) continue;
+    const tokens = collectTokens(d);
+    if (tokens.length === 0) continue;
 
     await admin.firestore().collection("notifications").add({
       userId: doc.id,
-      fcmToken: d.fcmToken,
+      fcmToken: tokens[0],
+      tokens,
       title: opts.title,
       body: opts.body,
       data: opts.data ?? {},

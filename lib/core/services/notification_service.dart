@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'fcm_tokens.dart';
+
 /// Servicio para manejar notificaciones push con Firebase Cloud Messaging
 class NotificationService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
@@ -12,6 +14,10 @@ class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
+
+  /// Identifica el dispositivo en el mapa fcmTokens ('web', 'ios', 'android').
+  String get _platformName =>
+      kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase();
 
   /// Inicializar el servicio de notificaciones
   Future<void> initialize() async {
@@ -63,10 +69,12 @@ class NotificationService {
           final uid = FirebaseAuth.instance.currentUser?.uid;
           if (uid == null) return;
           try {
-            await _firestore.collection('users').doc(uid).update({
-              'fcmToken': newToken,
-              'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-            });
+            await saveFcmToken(
+              _firestore,
+              userId: uid,
+              token: newToken,
+              platform: _platformName,
+            );
             debugPrint('🔄 FCM token rotado y guardado');
           } catch (e) {
             debugPrint('⚠️ Error guardando token rotado: $e');
@@ -183,10 +191,14 @@ class NotificationService {
       );
 
       if (token != null) {
-        await _firestore.collection('users').doc(userId).update({
-          'fcmToken': token,
-          'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
-        });
+        // Guarda el token de ESTE dispositivo sin pisar los de otros
+        // (mapa fcmTokens; el campo fcmToken queda por compatibilidad).
+        await saveFcmToken(
+          _firestore,
+          userId: userId,
+          token: token,
+          platform: _platformName,
+        );
 
         debugPrint('✅ FCM Token guardado para usuario: $userId');
       } else {
@@ -233,64 +245,53 @@ class NotificationService {
     Map<String, dynamic>? data,
   }) async {
     try {
-      // Obtener el FCM token del usuario
-      final userDoc = await _firestore.collection('users').doc(userId).get();
-      final fcmToken = userDoc.data()?['fcmToken'];
+      final created = await createPushForUser(
+        _firestore,
+        userId: userId,
+        title: title,
+        body: body,
+        data: data,
+      );
 
-      if (fcmToken == null) {
+      if (created) {
+        debugPrint('✅ Notificación creada para usuario: $userId');
+      } else {
         debugPrint('⚠️ Usuario $userId no tiene FCM token');
-        return;
       }
-
-      // Crear documento de notificación para procesamiento
-      await _firestore.collection('notifications').add({
-        'userId': userId,
-        'fcmToken': fcmToken,
-        'title': title,
-        'body': body,
-        'data': data ?? {},
-        'createdAt': FieldValue.serverTimestamp(),
-        'sent': false,
-      });
-
-      debugPrint('✅ Notificación creada para usuario: $userId');
     } catch (e) {
       debugPrint('❌ Error enviando notificación: $e');
     }
   }
 
-  /// Enviar notificación a todos los admins
+  /// Enviar notificación a todos los admins.
+  /// Solo funciona desde una sesión admin: las reglas de Firestore impiden a
+  /// los alumnos leer `users` (los eventos de alumnos los cubren los triggers
+  /// notifyAdminsOn* en Cloud Functions).
   Future<void> sendNotificationToAdmins({
     required String title,
     required String body,
     Map<String, dynamic>? data,
   }) async {
     try {
-      // Obtener todos los admins
       final adminsSnapshot = await _firestore
           .collection('users')
           .where('role', isEqualTo: 'admin')
           .get();
 
+      var created = 0;
       for (var doc in adminsSnapshot.docs) {
-        final fcmToken = doc.data()['fcmToken'];
-
-        if (fcmToken != null) {
-          await _firestore.collection('notifications').add({
-            'userId': doc.id,
-            'fcmToken': fcmToken,
-            'title': title,
-            'body': body,
-            'data': data ?? {},
-            'createdAt': FieldValue.serverTimestamp(),
-            'sent': false,
-          });
-        }
+        final ok = await createPushForUser(
+          _firestore,
+          userId: doc.id,
+          userData: doc.data(),
+          title: title,
+          body: body,
+          data: data,
+        );
+        if (ok) created++;
       }
 
-      debugPrint(
-        '✅ Notificaciones creadas para ${adminsSnapshot.docs.length} admins',
-      );
+      debugPrint('✅ Notificaciones creadas para $created admins');
     } catch (e) {
       debugPrint('❌ Error enviando notificaciones a admins: $e');
     }

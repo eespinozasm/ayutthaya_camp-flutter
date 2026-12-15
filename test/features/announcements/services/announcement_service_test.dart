@@ -31,6 +31,15 @@ void main() {
           .collection('users')
           .doc('s3')
           .set({'role': 'student', 'email': 's3@t.com'}); // sin token
+      // s4: teléfono + web en el mapa multi-dispositivo (sin legacy)
+      await fake.collection('users').doc('s4').set({
+        'role': 'student',
+        'email': 's4@t.com',
+        'fcmTokens': {
+          'tok4ios': {'platform': 'ios'},
+          'tok4web': {'platform': 'web'},
+        },
+      });
       await fake
           .collection('users')
           .doc('a1')
@@ -48,10 +57,24 @@ void main() {
       expect(saved.data()!['active'], true);
 
       final notifs = await fake.collection('notifications').get();
-      expect(notifs.docs.length, 2); // s1 y s2; ni s3 (sin token) ni admin
+      expect(notifs.docs.length, 3); // s1, s2 y s4; ni s3 (sin token) ni admin
       final userIds = notifs.docs.map((d) => d.data()['userId']).toSet();
-      expect(userIds, {'s1', 's2'});
+      expect(userIds, {'s1', 's2', 's4'});
       expect(notifs.docs.first.data()['sent'], false);
+    });
+
+    test('publish incluye TODOS los dispositivos del alumno en la push',
+        () async {
+      await service.publish(anuncio());
+
+      final notifs = await fake
+          .collection('notifications')
+          .where('userId', isEqualTo: 's4')
+          .get();
+      expect(notifs.docs.length, 1); // un solo doc, varios tokens
+      final doc = notifs.docs.first.data();
+      expect((doc['tokens'] as List).toSet(), {'tok4ios', 'tok4web'});
+      expect(doc['fcmToken'], isNotNull); // compat con función antigua
     });
 
     test('deactivate apaga el anuncio y streamActive lo excluye', () async {

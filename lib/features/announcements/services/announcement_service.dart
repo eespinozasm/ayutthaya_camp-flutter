@@ -13,7 +13,7 @@ class AnnouncementService {
   final FirebaseFirestore _firestore;
 
   AnnouncementService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   static const _typeEmoji = {
     'general': '📢',
@@ -24,8 +24,9 @@ class AnnouncementService {
   /// Crea el anuncio y una notificación push por cada alumno con token.
   /// Devuelve el id del anuncio creado.
   Future<String> publish(Announcement announcement) async {
-    final doc =
-        await _firestore.collection('announcements').add(announcement.toMap());
+    final doc = await _firestore
+        .collection('announcements')
+        .add(announcement.toMap());
 
     try {
       final students = await _firestore
@@ -60,10 +61,12 @@ class AnnouncementService {
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) => snap.docs
-            .map((d) => Announcement.fromMap(d.id, d.data()))
-            .where((a) => a.active)
-            .toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => Announcement.fromMap(d.id, d.data()))
+              .where((a) => a.active)
+              .toList(),
+        );
   }
 
   /// Historial completo (para el admin).
@@ -73,14 +76,16 @@ class AnnouncementService {
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => Announcement.fromMap(d.id, d.data())).toList());
+        .map(
+          (snap) => snap.docs
+              .map((d) => Announcement.fromMap(d.id, d.data()))
+              .toList(),
+        );
   }
 
   Future<void> deactivate(String id) {
-    return _firestore
-        .collection('announcements')
-        .doc(id)
-        .update({'active': false});
+    return _firestore.collection('announcements').doc(id).update({
+      'active': false,
+    });
   }
 }

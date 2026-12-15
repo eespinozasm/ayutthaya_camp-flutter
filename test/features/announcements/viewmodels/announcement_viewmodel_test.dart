@@ -10,9 +10,7 @@ void main() {
 
     setUp(() {
       fake = FakeFirebaseFirestore();
-      vm = AnnouncementViewModel(
-        service: AnnouncementService(firestore: fake),
-      );
+      vm = AnnouncementViewModel(service: AnnouncementService(firestore: fake));
     });
 
     test('publish válido crea el anuncio y limpia el estado', () async {

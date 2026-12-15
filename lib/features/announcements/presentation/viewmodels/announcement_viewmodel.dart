@@ -7,7 +7,7 @@ class AnnouncementViewModel extends ChangeNotifier {
   final AnnouncementService _service;
 
   AnnouncementViewModel({AnnouncementService? service})
-      : _service = service ?? AnnouncementService();
+    : _service = service ?? AnnouncementService();
 
   bool isPublishing = false;
   String? error;
@@ -36,13 +36,15 @@ class AnnouncementViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _service.publish(Announcement(
-        title: t,
-        message: m,
-        type: type,
-        createdBy: createdBy,
-        authorName: authorName,
-      ));
+      await _service.publish(
+        Announcement(
+          title: t,
+          message: m,
+          type: type,
+          createdBy: createdBy,
+          authorName: authorName,
+        ),
+      );
       return true;
     } catch (e) {
       error = 'No se pudo publicar el anuncio: $e';

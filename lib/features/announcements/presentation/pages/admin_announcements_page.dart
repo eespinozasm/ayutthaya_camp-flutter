@@ -47,9 +47,11 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok
-            ? 'Anuncio publicado y enviado a los alumnos'
-            : vm.error ?? 'Error al publicar'),
+        content: Text(
+          ok
+              ? 'Anuncio publicado y enviado a los alumnos'
+              : vm.error ?? 'Error al publicar',
+        ),
         backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
       ),
     );
@@ -101,10 +103,12 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
                               ChoiceChip(
                                 label: Text(label),
                                 selected: _type == value,
-                                selectedColor: const Color(0xFFFF6A00)
-                                    .withValues(alpha: 0.3),
-                                labelStyle:
-                                    const TextStyle(color: Colors.white),
+                                selectedColor: const Color(
+                                  0xFFFF6A00,
+                                ).withValues(alpha: 0.3),
+                                labelStyle: const TextStyle(
+                                  color: Colors.white,
+                                ),
                                 backgroundColor: const Color(0xFF1A1A1A),
                                 onSelected: (_) =>
                                     setState(() => _type = value),
@@ -140,11 +144,13 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
                                   width: 18,
                                   height: 18,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2),
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Icon(Icons.campaign),
-                          label:
-                              const Text('Publicar y notificar a los alumnos'),
+                          label: const Text(
+                            'Publicar y notificar a los alumnos',
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFFF6A00),
                             foregroundColor: Colors.white,
@@ -199,8 +205,7 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
                                 subtitle: Text(
                                   '${a.message}\n${a.authorName}'
                                   '${a.createdAt != null ? ' · ${a.createdAt!.day}/${a.createdAt!.month}/${a.createdAt!.year}' : ''}',
-                                  style:
-                                      const TextStyle(color: Colors.white54),
+                                  style: const TextStyle(color: Colors.white54),
                                 ),
                                 isThreeLine: true,
                                 trailing: a.active
@@ -214,8 +219,7 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
                                       )
                                     : const Text(
                                         'Inactivo',
-                                        style: TextStyle(
-                                            color: Colors.white38),
+                                        style: TextStyle(color: Colors.white38),
                                       ),
                               ),
                             ),
@@ -233,11 +237,11 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
   }
 
   InputDecoration _inputDecoration(String label) => InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: Colors.white70),
-        counterStyle: const TextStyle(color: Colors.white38),
-        filled: true,
-        fillColor: const Color(0xFF1A1A1A),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      );
+    labelText: label,
+    labelStyle: const TextStyle(color: Colors.white70),
+    counterStyle: const TextStyle(color: Colors.white38),
+    filled: true,
+    fillColor: const Color(0xFF1A1A1A),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+  );
 }

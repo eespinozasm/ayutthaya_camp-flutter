@@ -34,10 +34,7 @@ Future<void> saveFcmToken(
     'fcmToken': token,
     'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
     'fcmTokens': {
-      token: {
-        'platform': platform,
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
+      token: {'platform': platform, 'updatedAt': FieldValue.serverTimestamp()},
     },
   }, SetOptions(merge: true));
 }
@@ -53,7 +50,8 @@ Future<bool> createPushForUser(
   required String body,
   Map<String, dynamic>? data,
 }) async {
-  final user = userData ??
+  final user =
+      userData ??
       (await firestore.collection('users').doc(userId).get()).data();
   final tokens = fcmTokensFromUser(user);
   if (tokens.isEmpty) return false;

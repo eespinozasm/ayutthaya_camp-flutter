@@ -23,14 +23,14 @@ class Announcement {
   });
 
   Map<String, dynamic> toMap() => {
-        'title': title,
-        'message': message,
-        'type': type,
-        'active': active,
-        'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': createdBy,
-        'authorName': authorName,
-      };
+    'title': title,
+    'message': message,
+    'type': type,
+    'active': active,
+    'createdAt': FieldValue.serverTimestamp(),
+    'createdBy': createdBy,
+    'authorName': authorName,
+  };
 
   factory Announcement.fromMap(String id, Map<String, dynamic> map) {
     return Announcement(

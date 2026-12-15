@@ -41,26 +41,33 @@ void main() {
 
     setUp(() => fake = FakeFirebaseFirestore());
 
-    test('guarda legacy y entrada del mapa sin pisar otros dispositivos',
-        () async {
-      await fake.collection('users').doc('u1').set({
-        'email': 'u1@t.com',
-        'fcmToken': 'tokIphone',
-        'fcmTokens': {
-          'tokIphone': {'platform': 'ios'},
-        },
-      });
+    test(
+      'guarda legacy y entrada del mapa sin pisar otros dispositivos',
+      () async {
+        await fake.collection('users').doc('u1').set({
+          'email': 'u1@t.com',
+          'fcmToken': 'tokIphone',
+          'fcmTokens': {
+            'tokIphone': {'platform': 'ios'},
+          },
+        });
 
-      // Login web: NO debe perder el token del iPhone en el mapa.
-      await saveFcmToken(fake, userId: 'u1', token: 'tokWeb', platform: 'web');
+        // Login web: NO debe perder el token del iPhone en el mapa.
+        await saveFcmToken(
+          fake,
+          userId: 'u1',
+          token: 'tokWeb',
+          platform: 'web',
+        );
 
-      final data = (await fake.collection('users').doc('u1').get()).data()!;
-      expect(data['fcmToken'], 'tokWeb');
-      final map = data['fcmTokens'] as Map<String, dynamic>;
-      expect(map.keys.toSet(), {'tokIphone', 'tokWeb'});
-      expect((map['tokWeb'] as Map)['platform'], 'web');
-      expect(data['email'], 'u1@t.com'); // merge no borra el resto del doc
-    });
+        final data = (await fake.collection('users').doc('u1').get()).data()!;
+        expect(data['fcmToken'], 'tokWeb');
+        final map = data['fcmTokens'] as Map<String, dynamic>;
+        expect(map.keys.toSet(), {'tokIphone', 'tokWeb'});
+        expect((map['tokWeb'] as Map)['platform'], 'web');
+        expect(data['email'], 'u1@t.com'); // merge no borra el resto del doc
+      },
+    );
 
     test('funciona aunque el doc aún no tenga campos de token', () async {
       await fake.collection('users').doc('u2').set({'email': 'u2@t.com'});
@@ -106,34 +113,42 @@ void main() {
       expect(doc['title'], 'Hola');
     });
 
-    test('devuelve false y no crea doc si el usuario no tiene tokens',
-        () async {
-      await fake.collection('users').doc('u2').set({'email': 'u2@t.com'});
+    test(
+      'devuelve false y no crea doc si el usuario no tiene tokens',
+      () async {
+        await fake.collection('users').doc('u2').set({'email': 'u2@t.com'});
 
-      final created =
-          await createPushForUser(fake, userId: 'u2', title: 'T', body: 'B');
+        final created = await createPushForUser(
+          fake,
+          userId: 'u2',
+          title: 'T',
+          body: 'B',
+        );
 
-      expect(created, false);
-      expect((await fake.collection('notifications').get()).docs, isEmpty);
-    });
+        expect(created, false);
+        expect((await fake.collection('notifications').get()).docs, isEmpty);
+      },
+    );
 
-    test('usa userData ya leído sin consultar Firestore si se entrega',
-        () async {
-      final created = await createPushForUser(
-        fake,
-        userId: 'u3',
-        userData: {
-          'fcmTokens': {
-            'tokX': {'platform': 'android'},
+    test(
+      'usa userData ya leído sin consultar Firestore si se entrega',
+      () async {
+        final created = await createPushForUser(
+          fake,
+          userId: 'u3',
+          userData: {
+            'fcmTokens': {
+              'tokX': {'platform': 'android'},
+            },
           },
-        },
-        title: 'T',
-        body: 'B',
-      );
+          title: 'T',
+          body: 'B',
+        );
 
-      expect(created, true);
-      final notifs = await fake.collection('notifications').get();
-      expect((notifs.docs.first.data()['tokens'] as List), ['tokX']);
-    });
+        expect(created, true);
+        final notifs = await fake.collection('notifications').get();
+        expect((notifs.docs.first.data()['tokens'] as List), ['tokX']);
+      },
+    );
   });
 }

@@ -288,7 +288,9 @@ platform :ios do
       skip_binary_upload: true,
       skip_screenshots: true,
       skip_metadata: false,
-      release_notes: { "default" => notes },
+      # OJO: la clave debe ser el locale real de la ficha en App Store Connect
+      # ("default" no mapea y la versión queda sin whatsNew → el submit falla).
+      release_notes: { "es-MX" => notes },
       force: true,                    # sin preview HTML interactivo
       submit_for_review: true,
       # Publica automáticamente cuando Apple apruebe. Cambiar a false si

@@ -1,5 +1,5 @@
-Mejoras en la gestión de clases y asistencia:
-- Confirmación de asistencia con aprobación del instructor.
-- Historial de clases por alumno en el panel de administración.
-- Reportes de asistencia y ocupación corregidos.
+Novedades de esta versión:
+- Anuncios del gimnasio: recibe avisos importantes directo en la app.
+- Notificaciones push más confiables: ahora llegan a todos tus dispositivos.
+- Las notificaciones se muestran también con la app abierta.
 - Correcciones generales de estabilidad.

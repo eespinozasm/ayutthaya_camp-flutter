@@ -80,6 +80,31 @@ void main() {
     });
   });
 
+  group('savePushDiag', () {
+    test('escribe el diagnóstico sin tocar el resto del doc', () async {
+      final fake = FakeFirebaseFirestore();
+      await fake.collection('users').doc('u1').set({
+        'email': 'u1@t.com',
+        'fcmTokens': {
+          'tokA': {'platform': 'ios'},
+        },
+      });
+
+      await savePushDiag(
+        fake,
+        userId: 'u1',
+        diag: {'platform': 'ios', 'apns': 'no llegó en 15s'},
+      );
+
+      final data = (await fake.collection('users').doc('u1').get()).data()!;
+      final diag = data['pushDiag'] as Map<String, dynamic>;
+      expect(diag['apns'], 'no llegó en 15s');
+      expect(diag['at'], isNotNull);
+      expect(data['email'], 'u1@t.com');
+      expect((data['fcmTokens'] as Map).keys, ['tokA']);
+    });
+  });
+
   group('createPushForUser', () {
     late FakeFirebaseFirestore fake;
 

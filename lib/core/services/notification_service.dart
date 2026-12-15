@@ -53,56 +53,41 @@ class NotificationService {
 
         // Configurar handlers
         _setupMessageHandlers();
-
-        // Guardar el token cuando la sesión esté disponible. OJO: en este
-        // punto del arranque currentUser aún es null (Firebase Auth restaura
-        // la sesión de forma asíncrona), por eso se escucha authStateChanges:
-        // emite al restaurar la sesión persistida y también en cada login.
-        FirebaseAuth.instance.authStateChanges().listen((user) {
-          if (user != null) {
-            saveUserToken(user.uid);
-          }
-        });
-
-        // Y re-guardar automáticamente cuando FCM rote el token.
-        _messaging.onTokenRefresh.listen((newToken) async {
-          final uid = FirebaseAuth.instance.currentUser?.uid;
-          if (uid == null) return;
-          try {
-            await saveFcmToken(
-              _firestore,
-              userId: uid,
-              token: newToken,
-              platform: _platformName,
-            );
-            debugPrint('🔄 FCM token rotado y guardado');
-          } catch (e) {
-            debugPrint('⚠️ Error guardando token rotado: $e');
-          }
-        });
-
-        // Intentar obtener token (puede fallar en web si no hay service worker)
-        try {
-          String? token = await _messaging.getToken(
-            vapidKey: kIsWeb
-                ? dotenv.env['VAPID_KEY'] // ✅ Desde .env (más seguro)
-                : null,
-          );
-          debugPrint('🔑 FCM Token: $token');
-        } catch (e) {
-          if (e.toString().contains('failed-service-worker-registration')) {
-            debugPrint(
-              '⚠️ Service Worker no registrado (normal en desarrollo local sin HTTPS)',
-            );
-          } else {
-            debugPrint('⚠️ No se pudo obtener FCM token: $e');
-          }
-        }
-
-        return;
+      } else {
+        debugPrint('❌ Notificaciones no autorizadas');
       }
 
-      debugPrint('❌ Notificaciones no autorizadas');
+      // Los listeners se registran SIEMPRE, incluso sin permiso: así el
+      // diagnóstico pushDiag queda escrito en el doc del usuario y, si el
+      // permiso se activa después en Ajustes, el próximo arranque guarda el
+      // token sin más cambios.
+      //
+      // OJO: en este punto del arranque currentUser aún es null (Firebase
+      // Auth restaura la sesión de forma asíncrona), por eso se escucha
+      // authStateChanges: emite al restaurar la sesión persistida y también
+      // en cada login.
+      FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user != null) {
+          saveUserToken(user.uid);
+        }
+      });
+
+      // Y re-guardar automáticamente cuando FCM rote el token.
+      _messaging.onTokenRefresh.listen((newToken) async {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid == null) return;
+        try {
+          await saveFcmToken(
+            _firestore,
+            userId: uid,
+            token: newToken,
+            platform: _platformName,
+          );
+          debugPrint('🔄 FCM token rotado y guardado');
+        } catch (e) {
+          debugPrint('⚠️ Error guardando token rotado: $e');
+        }
+      });
     } catch (e) {
       debugPrint('❌ Error inicializando notificaciones: $e');
       // No lanzar error, continuar sin notificaciones
@@ -158,9 +143,18 @@ class NotificationService {
     }
   }
 
-  /// Guardar FCM token del usuario en Firestore
+  /// Guardar FCM token del usuario en Firestore.
+  /// Pase lo que pase, deja la evidencia del intento en `pushDiag` (campo
+  /// del doc del usuario) para poder diagnosticar dispositivos a distancia.
   Future<void> saveUserToken(String userId) async {
+    String? permission;
+    String? apnsState;
+    String? token;
+    String? errorMsg;
     try {
+      final settings = await _messaging.getNotificationSettings();
+      permission = settings.authorizationStatus.name;
+
       // En web, verificar si estamos en un contexto seguro (HTTPS)
       if (kIsWeb) {
         debugPrint('🌐 Intentando obtener FCM token en web...');
@@ -168,7 +162,7 @@ class NotificationService {
         // Verificar si el navegador soporta notificaciones
         if (!await _isNotificationSupported()) {
           debugPrint('⚠️ Navegador no soporta notificaciones push');
-          return;
+          errorMsg = 'navegador sin soporte o permiso denegado';
         }
       }
 
@@ -176,37 +170,42 @@ class NotificationService {
       // Apple entregue el token APNs (carrera típica justo tras el arranque
       // o el login). Esperamos hasta ~15 s a que esté disponible.
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        String? apnsToken;
         for (var i = 0; i < 15; i++) {
-          final apnsToken = await _messaging.getAPNSToken();
+          apnsToken = await _messaging.getAPNSToken();
           if (apnsToken != null) break;
           debugPrint('⏳ Esperando token APNs... (${i + 1}s)');
           await Future.delayed(const Duration(seconds: 1));
         }
+        apnsState = apnsToken != null ? 'ok' : 'no llegó en 15s';
       }
 
-      String? token = await _messaging.getToken(
-        vapidKey: kIsWeb
-            ? dotenv.env['VAPID_KEY'] // ✅ Desde .env (más seguro)
-            : null,
-      );
-
-      if (token != null) {
-        // Guarda el token de ESTE dispositivo sin pisar los de otros
-        // (mapa fcmTokens; el campo fcmToken queda por compatibilidad).
-        await saveFcmToken(
-          _firestore,
-          userId: userId,
-          token: token,
-          platform: _platformName,
+      if (errorMsg == null) {
+        token = await _messaging.getToken(
+          vapidKey: kIsWeb
+              ? dotenv.env['VAPID_KEY'] // ✅ Desde .env (más seguro)
+              : null,
         );
 
-        debugPrint('✅ FCM Token guardado para usuario: $userId');
-      } else {
-        debugPrint('⚠️ No se pudo obtener FCM token');
+        if (token != null) {
+          // Guarda el token de ESTE dispositivo sin pisar los de otros
+          // (mapa fcmTokens; el campo fcmToken queda por compatibilidad).
+          await saveFcmToken(
+            _firestore,
+            userId: userId,
+            token: token,
+            platform: _platformName,
+          );
+
+          debugPrint('✅ FCM Token guardado para usuario: $userId');
+        } else {
+          debugPrint('⚠️ No se pudo obtener FCM token');
+        }
       }
     } catch (e) {
+      errorMsg = e.toString();
       // Manejar específicamente el error del service worker en web
-      if (e.toString().contains('failed-service-worker-registration')) {
+      if (errorMsg.contains('failed-service-worker-registration')) {
         debugPrint('⚠️ Service Worker no disponible en este entorno');
         debugPrint(
           '   Las notificaciones push solo funcionan en HTTPS o localhost',
@@ -216,6 +215,18 @@ class NotificationService {
       }
       // No lanzar el error, solo registrar
     }
+
+    await savePushDiag(
+      _firestore,
+      userId: userId,
+      diag: {
+        'platform': _platformName,
+        'permission': permission,
+        'apns': apnsState,
+        'tokenObtenido': token != null,
+        'error': errorMsg,
+      },
+    );
   }
 
   /// Verificar si las notificaciones están soportadas

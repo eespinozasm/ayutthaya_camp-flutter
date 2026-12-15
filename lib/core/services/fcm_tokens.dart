@@ -39,6 +39,24 @@ Future<void> saveFcmToken(
   }, SetOptions(merge: true));
 }
 
+/// Guarda el resultado del último intento de registro de push en el doc del
+/// usuario (campo `pushDiag`), para poder diagnosticar remotamente teléfonos
+/// que no reciben notificaciones. Best-effort: nunca lanza.
+Future<void> savePushDiag(
+  FirebaseFirestore firestore, {
+  required String userId,
+  required Map<String, dynamic> diag,
+}) async {
+  try {
+    await firestore.collection('users').doc(userId).set({
+      'pushDiag': {...diag, 'at': FieldValue.serverTimestamp()},
+    }, SetOptions(merge: true));
+  } catch (_) {
+    // Si ni esto se puede escribir, el problema es Firestore/sesión y se
+    // nota por la AUSENCIA de pushDiag.
+  }
+}
+
 /// Crea el doc en `notifications` (que envía la Cloud Function) dirigido a
 /// TODOS los dispositivos del usuario. Si no se entrega [userData], lee el
 /// doc del usuario. Devuelve false si el usuario no tiene ningún token.

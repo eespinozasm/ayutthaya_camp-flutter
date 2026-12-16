@@ -35,7 +35,10 @@ import FirebaseMessaging
   private func forwardApnsToken(_ deviceToken: Data, attempt: Int = 0) {
     if FirebaseApp.app() != nil {
       Messaging.messaging().apnsToken = deviceToken
-      logApnsDiag("token APNs entregado a Firebase (reintento \(attempt))")
+      // El hex del token permite probar la entrega directa contra APNs
+      // (diagnóstico del topic); solo queda en el doc del propio usuario.
+      let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
+      logApnsDiag("token APNs entregado a Firebase (reintento \(attempt)) hex=\(hex)")
     } else if attempt < 30 {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
         self?.forwardApnsToken(deviceToken, attempt: attempt + 1)

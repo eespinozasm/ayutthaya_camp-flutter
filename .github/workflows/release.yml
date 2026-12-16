@@ -217,7 +217,14 @@ jobs:
     runs-on: macos-15
     needs: prepare
     if: contains(fromJSON('["ios","both"]'), needs.prepare.outputs.platform)
-    timeout-minutes: 45
+    # Los runners macOS de GitHub andan lentos con caches fríos; 45 min
+    # no alcanzaba y el job moría compilando.
+    timeout-minutes: 70
+    # Mismo grupo que Build iOS del CI: se turnan el runner macOS en vez
+    # de competir (GitHub cancelaba al que quedaba esperando runner).
+    concurrency:
+      group: macos-build
+      cancel-in-progress: false
 
     steps:
       - name: Checkout code

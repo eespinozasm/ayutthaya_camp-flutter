@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fcm_tokens.dart';
 
@@ -216,6 +217,17 @@ class NotificationService {
       // No lanzar el error, solo registrar
     }
 
+    // El AppDelegate deja en NSUserDefaults el resultado del registro APNs
+    // nativo (llegó / falló / sin respuesta de Apple); súbelo también.
+    String? apnsNativo;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      try {
+        apnsNativo = (await SharedPreferences.getInstance()).getString(
+          'apnsNativeDiag',
+        );
+      } catch (_) {}
+    }
+
     await savePushDiag(
       _firestore,
       userId: userId,
@@ -223,6 +235,7 @@ class NotificationService {
         'platform': _platformName,
         'permission': permission,
         'apns': apnsState,
+        'apnsNativo': apnsNativo,
         'tokenObtenido': token != null,
         'error': errorMsg,
       },

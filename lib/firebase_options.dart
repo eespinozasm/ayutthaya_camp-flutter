@@ -65,12 +65,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDmB-07NDhXla9Ll6qf7QTSVi7IDXQzm-Y',
-    appId: '1:611359423677:ios:2c3bff64909754f7afcbd4',
+    appId: '1:611359423677:ios:602a9356b92d15e5afcbd4',
     messagingSenderId: '611359423677',
     projectId: 'ayuthaya-camp',
     storageBucket: 'ayuthaya-camp.firebasestorage.app',
     iosClientId:
-        '611359423677-gf9bcst1m6qsdmqbukajfblkc6l4982p.apps.googleusercontent.com',
-    iosBundleId: 'com.ayutthaya.ayutthayaCamp',
+        '611359423677-omhpkhvgmh80m16218fre3u9mhsb0c6u.apps.googleusercontent.com',
+    iosBundleId: 'com.ayutthaya.ayutthayacamp',
   );
 }

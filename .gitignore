@@ -67,3 +67,5 @@ ios/Runner.app.dSYM.zip
 
 # fastlane docs autogenerados en la raíz (el real vive en ios/fastlane/)
 /fastlane/README.md
+
+.superpowers/

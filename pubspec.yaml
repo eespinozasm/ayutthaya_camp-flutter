@@ -47,3 +47,6 @@ flutter:
   assets:
     - .env
     - assets/images/
+    - assets/growth/tier1_cut.webp
+    - assets/growth/tier2_cut.webp
+    - assets/growth/tier3_cut.webp

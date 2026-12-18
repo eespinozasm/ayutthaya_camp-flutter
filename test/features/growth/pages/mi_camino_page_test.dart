@@ -23,8 +23,9 @@ void main() {
     vm = GrowthViewModel(firestore: fake);
   });
 
-  testWidgets('estado vacío: mensaje motivacional y rango inicial',
-      (tester) async {
+  testWidgets('estado vacío: mensaje motivacional y rango inicial', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);

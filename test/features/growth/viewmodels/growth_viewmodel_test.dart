@@ -16,11 +16,14 @@ Future<void> seedBooking(
   required DateTime classDate,
   String status = 'attended',
 }) {
-  return fake.collection('bookings').add({
-    'userId': userId,
-    'status': status,
-    'classDate': Timestamp.fromDate(classDate),
-  }).then((_) {});
+  return fake
+      .collection('bookings')
+      .add({
+        'userId': userId,
+        'status': status,
+        'classDate': Timestamp.fromDate(classDate),
+      })
+      .then((_) {});
 }
 
 void main() {
@@ -109,14 +112,17 @@ void main() {
     expect(doc.data()?['lastSeenRankIndex'], 1);
   });
 
-  test('sin lastSeenRankIndex y con clases: debut con el rango actual', () async {
-    await fake.collection('users').doc('u1').set({'email': 'a@b.c'});
-    await seedBooking(fake, userId: 'u1', classDate: DateTime(2026, 12, 15));
+  test(
+    'sin lastSeenRankIndex y con clases: debut con el rango actual',
+    () async {
+      await fake.collection('users').doc('u1').set({'email': 'a@b.c'});
+      await seedBooking(fake, userId: 'u1', classDate: DateTime(2026, 12, 15));
 
-    await vm.cargar('u1');
+      await vm.cargar('u1');
 
-    expect(vm.rankUpPendiente?.index, 0); // Nak Rian IV, se muestra una vez
-  });
+      expect(vm.rankUpPendiente?.index, 0); // Nak Rian IV, se muestra una vez
+    },
+  );
 
   test('rango ya visto: no hay rank-up', () async {
     await fake.collection('users').doc('u1').set({'lastSeenRankIndex': 5});
@@ -158,9 +164,10 @@ void main() {
 
   test('booking attended sin classDate se ignora sin romper', () async {
     await fake.collection('users').doc('u1').set({'lastSeenRankIndex': 0});
-    await fake
-        .collection('bookings')
-        .add({'userId': 'u1', 'status': 'attended'});
+    await fake.collection('bookings').add({
+      'userId': 'u1',
+      'status': 'attended',
+    });
     await seedBooking(fake, userId: 'u1', classDate: DateTime(2026, 12, 15));
 
     await vm.cargar('u1');

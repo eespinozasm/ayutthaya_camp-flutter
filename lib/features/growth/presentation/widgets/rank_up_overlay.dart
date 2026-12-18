@@ -83,17 +83,16 @@ class _RankUpOverlayState extends State<RankUpOverlay>
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
-                    child: Center(
-                      child: tier.ilustracion(height: 380),
-                    ),
-                  ),
+                  Expanded(child: Center(child: tier.ilustracion(height: 380))),
                   Transform.scale(
                     scale: 0.6 + 0.4 * _escalaTitulo.value,
                     child: Column(
                       children: [
-                        Icon(Icons.arrow_upward_rounded,
-                            color: tier.color, size: 34),
+                        Icon(
+                          Icons.arrow_upward_rounded,
+                          color: tier.color,
+                          size: 34,
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           widget.rango.nombre.toUpperCase(),

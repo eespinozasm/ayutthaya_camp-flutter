@@ -19,10 +19,9 @@ void main() {
     });
 
     test('1 clase esta semana completa Primer golpe', () {
-      final m = MissionService.misionesDeLaSemana(
-        [DateTime(2026, 12, 15)],
-        ahora: ahora,
-      );
+      final m = MissionService.misionesDeLaSemana([
+        DateTime(2026, 12, 15),
+      ], ahora: ahora);
       expect(m[0].completada, isTrue);
       expect(m[1].completada, isFalse);
       expect(m[1].progreso, 1);
@@ -30,14 +29,11 @@ void main() {
     });
 
     test('3 clases esta semana completan las tres', () {
-      final m = MissionService.misionesDeLaSemana(
-        [
-          DateTime(2026, 12, 14),
-          DateTime(2026, 12, 15),
-          DateTime(2026, 12, 16),
-        ],
-        ahora: ahora,
-      );
+      final m = MissionService.misionesDeLaSemana([
+        DateTime(2026, 12, 14),
+        DateTime(2026, 12, 15),
+        DateTime(2026, 12, 16),
+      ], ahora: ahora);
       expect(m.every((x) => x.completada), isTrue);
       expect(m[2].progreso, 3);
     });
@@ -51,10 +47,9 @@ void main() {
     });
 
     test('las clases de otra semana no cuentan', () {
-      final m = MissionService.misionesDeLaSemana(
-        [DateTime(2026, 12, 9)],
-        ahora: ahora,
-      );
+      final m = MissionService.misionesDeLaSemana([
+        DateTime(2026, 12, 9),
+      ], ahora: ahora);
       expect(m[0].progreso, 0);
     });
   });

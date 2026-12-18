@@ -44,9 +44,7 @@ class MissionCard extends StatelessWidget {
           Text(
             '${mision.progreso}/${mision.objetivo}',
             style: TextStyle(
-              color: completada
-                  ? _dorado
-                  : Colors.white.withValues(alpha: 0.5),
+              color: completada ? _dorado : Colors.white.withValues(alpha: 0.5),
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),

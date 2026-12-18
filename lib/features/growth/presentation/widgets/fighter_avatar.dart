@@ -49,18 +49,24 @@ class _FighterAvatarState extends State<FighterAvatar>
   // contacto (squash) → impulso → apex (stretch→neutro) → caída → contacto.
   late final Animation<double> _altura = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 0.0, end: -1.0)
-          .chain(CurveTween(curve: Curves.easeOut)),
+      tween: Tween(
+        begin: 0.0,
+        end: -1.0,
+      ).chain(CurveTween(curve: Curves.easeOut)),
       weight: 38,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: -1.0, end: -_apex)
-          .chain(CurveTween(curve: Curves.easeInOut)),
+      tween: Tween(
+        begin: -1.0,
+        end: -_apex,
+      ).chain(CurveTween(curve: Curves.easeInOut)),
       weight: 14,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: -_apex, end: 0.0)
-          .chain(CurveTween(curve: Curves.easeIn)),
+      tween: Tween(
+        begin: -_apex,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
       weight: 36,
     ),
     TweenSequenceItem(tween: ConstantTween(0.0), weight: 12),
@@ -189,7 +195,6 @@ class _FighterAvatarState extends State<FighterAvatar>
       ),
     );
   }
-
 }
 
 /// Sombra elíptica + arco de progreso hacia la próxima división.
@@ -209,18 +214,19 @@ class _BasePainter extends CustomPainter {
     final centro = Offset(size.width / 2, size.height / 2);
 
     final sombra = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          Colors.black.withValues(alpha: 0.5 * escalaSombra),
-          Colors.black.withValues(alpha: 0.0),
-        ],
-      ).createShader(
-        Rect.fromCenter(
-          center: centro,
-          width: size.width * escalaSombra,
-          height: size.height * escalaSombra,
-        ),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              Colors.black.withValues(alpha: 0.5 * escalaSombra),
+              Colors.black.withValues(alpha: 0.0),
+            ],
+          ).createShader(
+            Rect.fromCenter(
+              center: centro,
+              width: size.width * escalaSombra,
+              height: size.height * escalaSombra,
+            ),
+          );
     canvas.drawOval(
       Rect.fromCenter(
         center: centro,
@@ -296,9 +302,7 @@ class _EmbersPainter extends CustomPainter {
       final p = ((tLento + t * 0.25) * velocidad + fase) % 1.0;
       final y = size.height - 30 - p * (size.height * 0.75);
       final x = x0 + drift * p;
-      final alpha = p < 0.12
-          ? p / 0.12
-          : (1 - p).clamp(0.0, 1.0);
+      final alpha = p < 0.12 ? p / 0.12 : (1 - p).clamp(0.0, 1.0);
 
       paint.color = color.withValues(alpha: 0.75 * alpha);
       canvas.drawCircle(Offset(x, y), radio * (1 - p * 0.6), paint);

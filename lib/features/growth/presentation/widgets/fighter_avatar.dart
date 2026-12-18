@@ -32,6 +32,9 @@ class FighterAvatar extends StatefulWidget {
 
 class _FighterAvatarState extends State<FighterAvatar>
     with TickerProviderStateMixin {
+  /// Altura normalizada en el apex del salto (1.0 = amplitud base del tier).
+  static const _apex = 1.12;
+
   late final AnimationController _rebote = AnimationController(
     vsync: this,
     duration: widget.tier.periodoRebote,
@@ -51,12 +54,12 @@ class _FighterAvatarState extends State<FighterAvatar>
       weight: 38,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: -1.0, end: -1.12)
+      tween: Tween(begin: -1.0, end: -_apex)
           .chain(CurveTween(curve: Curves.easeInOut)),
       weight: 14,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: -1.12, end: 0.0)
+      tween: Tween(begin: -_apex, end: 0.0)
           .chain(CurveTween(curve: Curves.easeIn)),
       weight: 36,
     ),
@@ -100,7 +103,7 @@ class _FighterAvatarState extends State<FighterAvatar>
       child: AnimatedBuilder(
         animation: Listenable.merge([_rebote, _balanceo]),
         builder: (context, _) {
-          final yNorm = -_altura.value; // 0 (suelo) .. 1.12 (apex)
+          final yNorm = -_altura.value; // 0 (suelo) .. _apex
           final dy = _altura.value * tier.amplitudRebote;
           final escalaY = _escalaY.value;
           final escalaX = 1 + (1 - escalaY); // volumen ~constante
@@ -111,6 +114,7 @@ class _FighterAvatarState extends State<FighterAvatar>
 
           return Stack(
             alignment: Alignment.bottomCenter,
+            clipBehavior: Clip.none,
             children: [
               // Aura fija detrás (no rebota con el personaje).
               Positioned(
@@ -157,7 +161,7 @@ class _FighterAvatarState extends State<FighterAvatar>
                     color: tier.color,
                     progreso: widget.progreso,
                     // La sombra se achica al subir y crece al caer.
-                    escalaSombra: 1 - 0.20 * (yNorm / 1.12),
+                    escalaSombra: 1 - 0.20 * (yNorm / _apex),
                   ),
                 ),
               ),
@@ -319,6 +323,8 @@ class _EmbersPainter extends CustomPainter {
   }
 
   @override
+  // `cantidad` se omite a propósito: `t` cambia en cada frame, así que el
+  // painter siempre repinta de todos modos.
   bool shouldRepaint(_EmbersPainter old) =>
       old.t != t || old.tLento != tLento || old.color != color;
 }

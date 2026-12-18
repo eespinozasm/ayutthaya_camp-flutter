@@ -50,8 +50,8 @@ class _MiCaminoPageState extends State<MiCaminoPage> {
     if (rango == null || _overlayEnPantalla) return;
     _overlayEnPantalla = true;
     await RankUpOverlay.mostrar(context, rango);
-    _overlayEnPantalla = false;
     await vm.confirmarRankUpVisto();
+    _overlayEnPantalla = false;
   }
 
   @override
@@ -79,7 +79,7 @@ class _MiCaminoPageState extends State<MiCaminoPage> {
               child: CircularProgressIndicator(color: Color(0xFFFF6A00)),
             );
           }
-          if (vm.error != null) {
+          if (vm.error != null && vm.uidCargado == null) {
             return _ErrorState(
               mensaje: vm.error!,
               onReintentar: () {
@@ -102,7 +102,14 @@ class _MiCaminoPageState extends State<MiCaminoPage> {
             color: const Color(0xFFFF6A00),
             onRefresh: () async {
               final uid = _uid;
-              if (uid != null) await vm.cargar(uid);
+              if (uid != null) {
+                await vm.cargar(uid);
+                if (context.mounted && vm.error != null) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(vm.error!)));
+                }
+              }
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

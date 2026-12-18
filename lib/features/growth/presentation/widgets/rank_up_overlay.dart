@@ -85,11 +85,7 @@ class _RankUpOverlayState extends State<RankUpOverlay>
                 children: [
                   Expanded(
                     child: Center(
-                      child: Image.asset(
-                        tier.asset,
-                        height: 380,
-                        fit: BoxFit.contain,
-                      ),
+                      child: tier.ilustracion(height: 380),
                     ),
                   ),
                   Transform.scale(

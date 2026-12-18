@@ -178,7 +178,7 @@ class _FighterAvatarState extends State<FighterAvatar>
                       scaleX: escalaX,
                       scaleY: escalaY,
                       alignment: Alignment.bottomCenter,
-                      child: _ilustracion(tier, alto),
+                      child: tier.ilustracion(height: alto),
                     ),
                   ),
                 ),
@@ -190,23 +190,6 @@ class _FighterAvatarState extends State<FighterAvatar>
     );
   }
 
-  Widget _ilustracion(GrowthTier tier, double alto) {
-    final imagen = Image.asset(
-      tier.asset,
-      height: alto,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-    );
-    if (!tier.overlayDorado) return imagen;
-    // Yod Muay sin ilustración propia: la del tier 3 teñida de dorado.
-    return ColorFiltered(
-      colorFilter: ColorFilter.mode(
-        tier.color.withValues(alpha: 0.35),
-        BlendMode.srcATop,
-      ),
-      child: imagen,
-    );
-  }
 }
 
 /// Sombra elíptica + arco de progreso hacia la próxima división.

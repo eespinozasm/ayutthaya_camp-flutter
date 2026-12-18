@@ -26,6 +26,25 @@ class GrowthTier {
     required this.gradosBalanceo,
     required this.brasas,
   });
+
+  /// Ilustración del tier lista para pintar, con el tinte dorado de
+  /// Yod Muay aplicado cuando corresponde.
+  Widget ilustracion({required double height}) {
+    final imagen = Image.asset(
+      asset,
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+    );
+    if (!overlayDorado) return imagen;
+    return ColorFiltered(
+      colorFilter: ColorFilter.mode(
+        color.withValues(alpha: 0.35),
+        BlendMode.srcATop,
+      ),
+      child: imagen,
+    );
+  }
 }
 
 const growthTiers = [

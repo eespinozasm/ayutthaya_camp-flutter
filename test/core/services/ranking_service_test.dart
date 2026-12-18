@@ -13,28 +13,28 @@ void main() {
 
     test('valores intermedios no suben de división', () {
       expect(RankingService.rangoDesdeClases(1).nombre, 'Nak Rian IV');
-      expect(RankingService.rangoDesdeClases(11).nombre, 'Nak Rian IV');
-      expect(RankingService.rangoDesdeClases(13).nombre, 'Nak Rian III');
-      expect(RankingService.rangoDesdeClases(23).nombre, 'Nak Rian III');
-      expect(RankingService.rangoDesdeClases(47).nombre, 'Nak Rian I');
+      expect(RankingService.rangoDesdeClases(7).nombre, 'Nak Rian IV');
+      expect(RankingService.rangoDesdeClases(9).nombre, 'Nak Rian III');
+      expect(RankingService.rangoDesdeClases(15).nombre, 'Nak Rian III');
+      expect(RankingService.rangoDesdeClases(31).nombre, 'Nak Rian I');
     });
 
-    test('sube una división en cada múltiplo de 12', () {
-      expect(RankingService.rangoDesdeClases(12).nombre, 'Nak Rian III');
-      expect(RankingService.rangoDesdeClases(24).nombre, 'Nak Rian II');
-      expect(RankingService.rangoDesdeClases(36).nombre, 'Nak Rian I');
+    test('sube una división en cada múltiplo de 8', () {
+      expect(RankingService.rangoDesdeClases(8).nombre, 'Nak Rian III');
+      expect(RankingService.rangoDesdeClases(16).nombre, 'Nak Rian II');
+      expect(RankingService.rangoDesdeClases(24).nombre, 'Nak Rian I');
     });
 
-    test('cruce de tier: 36 → Nak Rian I, 48 → Nak Muay IV', () {
-      expect(RankingService.rangoDesdeClases(36).nombre, 'Nak Rian I');
-      expect(RankingService.rangoDesdeClases(48).nombre, 'Nak Muay IV');
-      expect(RankingService.rangoDesdeClases(96).nombre, 'Nak Su IV');
-      expect(RankingService.rangoDesdeClases(144).nombre, 'Yod Muay IV');
+    test('cruce de tier: 24 → Nak Rian I, 32 → Nak Muay IV', () {
+      expect(RankingService.rangoDesdeClases(24).nombre, 'Nak Rian I');
+      expect(RankingService.rangoDesdeClases(32).nombre, 'Nak Muay IV');
+      expect(RankingService.rangoDesdeClases(64).nombre, 'Nak Su IV');
+      expect(RankingService.rangoDesdeClases(96).nombre, 'Yod Muay IV');
     });
 
-    test('tope en Yod Muay I (180+ clases), sin desbordar', () {
-      expect(RankingService.rangoDesdeClases(180).nombre, 'Yod Muay I');
-      expect(RankingService.rangoDesdeClases(180).esMaximo, isTrue);
+    test('tope en Yod Muay I (120+ clases), sin desbordar', () {
+      expect(RankingService.rangoDesdeClases(120).nombre, 'Yod Muay I');
+      expect(RankingService.rangoDesdeClases(120).esMaximo, isTrue);
       expect(RankingService.rangoDesdeClases(500).nombre, 'Yod Muay I');
       expect(RankingService.rangoDesdeClases(999999).index, 15);
     });
@@ -46,7 +46,7 @@ void main() {
     test('recorre los 16 rangos en orden', () {
       final nombres = [
         for (var i = 0; i < 16; i++)
-          RankingService.rangoDesdeClases(i * 12).nombre,
+          RankingService.rangoDesdeClases(i * 8).nombre,
       ];
       expect(nombres, [
         'Nak Rian IV',
@@ -70,29 +70,29 @@ void main() {
   });
 
   group('RankingService.siguienteRango y clasesParaSiguienteRango', () {
-    test('con 0 clases faltan 12 para Nak Rian III', () {
+    test('con 0 clases faltan 8 para Nak Rian III', () {
       expect(RankingService.siguienteRango(0)?.nombre, 'Nak Rian III');
-      expect(RankingService.clasesParaSiguienteRango(0), 12);
+      expect(RankingService.clasesParaSiguienteRango(0), 8);
     });
 
-    test('con 7 clases faltan 5 para Nak Rian III', () {
-      expect(RankingService.clasesParaSiguienteRango(7), 5);
-      expect(RankingService.progresoEnDivision(7), 7);
+    test('con 5 clases faltan 3 para Nak Rian III', () {
+      expect(RankingService.clasesParaSiguienteRango(5), 3);
+      expect(RankingService.progresoEnDivision(5), 5);
     });
 
     test('justo al subir de rango el progreso se reinicia', () {
-      expect(RankingService.progresoEnDivision(12), 0);
-      expect(RankingService.clasesParaSiguienteRango(12), 12);
-      expect(RankingService.siguienteRango(12)?.nombre, 'Nak Rian II');
+      expect(RankingService.progresoEnDivision(8), 0);
+      expect(RankingService.clasesParaSiguienteRango(8), 8);
+      expect(RankingService.siguienteRango(8)?.nombre, 'Nak Rian II');
     });
 
-    test('cruce de tier: con 40 clases el siguiente es Nak Muay IV', () {
-      expect(RankingService.siguienteRango(40)?.nombre, 'Nak Muay IV');
-      expect(RankingService.clasesParaSiguienteRango(40), 8);
+    test('cruce de tier: con 27 clases el siguiente es Nak Muay IV', () {
+      expect(RankingService.siguienteRango(27)?.nombre, 'Nak Muay IV');
+      expect(RankingService.clasesParaSiguienteRango(27), 5);
     });
 
     test('en el rango máximo no hay siguiente y la barra queda llena', () {
-      expect(RankingService.siguienteRango(180), isNull);
+      expect(RankingService.siguienteRango(120), isNull);
       expect(RankingService.siguienteRango(200), isNull);
       expect(RankingService.clasesParaSiguienteRango(200), 0);
       expect(
@@ -105,9 +105,9 @@ void main() {
   group('RankingService.clasesParaRango', () {
     test('umbral acumulado por índice', () {
       expect(RankingService.clasesParaRango(0), 0);
-      expect(RankingService.clasesParaRango(1), 12);
-      expect(RankingService.clasesParaRango(4), 48);
-      expect(RankingService.clasesParaRango(15), 180);
+      expect(RankingService.clasesParaRango(1), 8);
+      expect(RankingService.clasesParaRango(4), 32);
+      expect(RankingService.clasesParaRango(15), 120);
     });
   });
 
@@ -122,8 +122,8 @@ void main() {
     });
 
     test('cerca del tope completa hacia atrás con rangos ya obtenidos', () {
-      // 170 clases → Yod Muay II (índice 14): solo queda 1 por alcanzar.
-      final ventana = RankingService.ventanaDeRangos(170);
+      // 115 clases → Yod Muay II (índice 14): solo queda 1 por alcanzar.
+      final ventana = RankingService.ventanaDeRangos(115);
       expect(ventana.map((r) => r.nombre), [
         'Yod Muay III',
         'Yod Muay II',

@@ -45,7 +45,7 @@ class RankingService {
 
   /// Umbral de clases por división. Cambiar este valor reajusta
   /// toda la progresión.
-  static const int clasesPorDivision = 12;
+  static const int clasesPorDivision = 8;
 
   /// Tiers de menor a mayor.
   static const List<String> tiers = [

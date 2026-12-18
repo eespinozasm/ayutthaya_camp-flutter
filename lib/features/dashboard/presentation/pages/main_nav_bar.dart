@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/feature_flags.dart';
+import '../../../growth/presentation/pages/mi_camino_page.dart';
 import 'dashboard_page.dart';
 import 'agendar_page.dart';
 import 'mis_clases_page.dart';
@@ -43,6 +44,13 @@ class _MainNavBarState extends State<MainNavBar> {
           label: 'Inicio',
           pageBuilder: (_) =>
               DashboardPage(onNavigateToPagos: () => _selectTabById('pagos')),
+        ),
+      if (FeatureFlags.showMiCaminoTab)
+        _NavTab(
+          id: 'mi_camino',
+          icon: Icons.local_fire_department_rounded,
+          label: 'Mi Camino',
+          pageBuilder: (_) => const MiCaminoPage(),
         ),
       if (FeatureFlags.showAgendarTab)
         _NavTab(

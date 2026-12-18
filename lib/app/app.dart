@@ -18,6 +18,7 @@ import '../features/plans/viewmodels/plan_viewmodel.dart';
 import '../features/schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../features/bookings/viewmodels/booking_viewmodel.dart';
 import '../features/announcements/presentation/viewmodels/announcement_viewmodel.dart';
+import '../features/growth/presentation/viewmodels/growth_viewmodel.dart';
 
 import 'theme.dart';
 
@@ -69,6 +70,11 @@ class App extends StatelessWidget {
         // Announcement ViewModel (Firebase directo)
         ChangeNotifierProvider<AnnouncementViewModel>(
           create: (_) => AnnouncementViewModel(),
+        ),
+
+        // Growth ViewModel (Mi Camino)
+        ChangeNotifierProvider<GrowthViewModel>(
+          create: (_) => GrowthViewModel(),
         ),
       ],
       child: MaterialApp(

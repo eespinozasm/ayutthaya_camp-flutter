@@ -18,9 +18,14 @@ class GrowthViewModel extends ChangeNotifier {
   bool loading = false;
   String? error;
 
-  /// uid cuyo estado está cargado. Permite detectar cambio de cuenta
-  /// (el ViewModel vive todo el ciclo de la app vía MultiProvider).
+  /// uid cuyo estado está cargado; es el destino de escritura de
+  /// [confirmarRankUpVisto]. No detecta por sí solo el cambio de cuenta:
+  /// eso lo resuelve el contador de generación de [cargar].
   String? uidCargado;
+
+  /// Invalida respuestas en vuelo cuando llega una carga más nueva
+  /// (cambio de cuenta o pull-to-refresh solapado).
+  int _generacion = 0;
 
   int clasesTotales = 0;
   MuayThaiRank rango = RankingService.rangoPorIndice(0);
@@ -36,14 +41,21 @@ class GrowthViewModel extends ChangeNotifier {
   MuayThaiRank? rankUpPendiente;
 
   Future<void> cargar(String uid) async {
+    final gen = ++_generacion;
     loading = true;
     error = null;
     notifyListeners();
     try {
+      // Ambas lecturas primero: el estado solo se toca cuando las dos
+      // llegaron bien, para no dejar stats nuevas con rank-up viejo si
+      // la segunda falla.
       final snapshot = await _firestore
           .collection('bookings')
           .where('userId', isEqualTo: uid)
           .get();
+      if (gen != _generacion) return;
+      final userDoc = await _firestore.collection('users').doc(uid).get();
+      if (gen != _generacion) return;
 
       final fechasAsistidas = <DateTime>[
         for (final doc in snapshot.docs)
@@ -52,28 +64,27 @@ class GrowthViewModel extends ChangeNotifier {
             (doc.data()['classDate'] as Timestamp).toDate(),
       ];
 
-      clasesTotales = fechasAsistidas.length;
-      rango = RankingService.rangoDesdeClases(clasesTotales);
-      siguienteRango = RankingService.siguienteRango(clasesTotales);
-      progresoEnDivision = RankingService.progresoEnDivision(clasesTotales);
-      clasesParaSiguiente = RankingService.clasesParaSiguienteRango(
-        clasesTotales,
-      );
-      rachaSemanas = StreakService.rachaSemanas(fechasAsistidas);
-      misiones = MissionService.misionesDeLaSemana(fechasAsistidas);
-      misionesHistoricas = MissionService.misionesHistoricas(fechasAsistidas);
-
-      final userDoc = await _firestore.collection('users').doc(uid).get();
+      final total = fechasAsistidas.length;
+      final rangoNuevo = RankingService.rangoDesdeClases(total);
       final lastSeen = (userDoc.data()?['lastSeenRankIndex'] as num?)?.toInt();
       // Sin campo (debut de la feature): se celebra el rango actual una vez,
       // siempre que haya al menos una clase.
       final umbralVisto = lastSeen ?? -1;
-      rankUpPendiente = (clasesTotales > 0 && rango.index > umbralVisto)
-          ? rango
-          : null;
 
+      clasesTotales = total;
+      rango = rangoNuevo;
+      siguienteRango = RankingService.siguienteRango(total);
+      progresoEnDivision = RankingService.progresoEnDivision(total);
+      clasesParaSiguiente = RankingService.clasesParaSiguienteRango(total);
+      rachaSemanas = StreakService.rachaSemanas(fechasAsistidas);
+      misiones = MissionService.misionesDeLaSemana(fechasAsistidas);
+      misionesHistoricas = MissionService.misionesHistoricas(fechasAsistidas);
+      rankUpPendiente = (total > 0 && rangoNuevo.index > umbralVisto)
+          ? rangoNuevo
+          : null;
       uidCargado = uid;
     } catch (e) {
+      if (gen != _generacion) return;
       debugPrint('❌ GrowthViewModel.cargar: $e');
       error = 'No pudimos cargar tu camino. Revisa tu conexión.';
     }

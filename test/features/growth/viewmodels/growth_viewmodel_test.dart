@@ -4,6 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ayutthaya_camp/features/growth/presentation/viewmodels/growth_viewmodel.dart';
 
+class _FirestoreQueFalla implements FirebaseFirestore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('firestore caído');
+}
+
 Future<void> seedBooking(
   FakeFirebaseFirestore fake, {
   required String userId,
@@ -119,5 +125,46 @@ void main() {
     await vm.cargar('u1');
 
     expect(vm.rankUpPendiente, isNull);
+  });
+
+  test('error de firestore: setea error y termina el loading', () async {
+    final roto = GrowthViewModel(firestore: _FirestoreQueFalla());
+
+    await roto.cargar('u1');
+
+    expect(roto.error, isNotNull);
+    expect(roto.loading, isFalse);
+    expect(roto.uidCargado, isNull);
+  });
+
+  test('cambio de cuenta: el estado refleja al último uid cargado', () async {
+    await fake.collection('users').doc('u1').set({'lastSeenRankIndex': 5});
+    for (var i = 0; i < 8; i++) {
+      await seedBooking(
+        fake,
+        userId: 'u1',
+        classDate: DateTime(2026, 12, 1).add(Duration(days: i)),
+      );
+    }
+    await fake.collection('users').doc('u2').set({'lastSeenRankIndex': 0});
+
+    await vm.cargar('u1');
+    await vm.cargar('u2');
+
+    expect(vm.rango.index, 0);
+    expect(vm.clasesTotales, 0);
+    expect(vm.uidCargado, 'u2');
+  });
+
+  test('booking attended sin classDate se ignora sin romper', () async {
+    await fake.collection('users').doc('u1').set({'lastSeenRankIndex': 0});
+    await fake
+        .collection('bookings')
+        .add({'userId': 'u1', 'status': 'attended'});
+    await seedBooking(fake, userId: 'u1', classDate: DateTime(2026, 12, 15));
+
+    await vm.cargar('u1');
+
+    expect(vm.clasesTotales, 1);
   });
 }

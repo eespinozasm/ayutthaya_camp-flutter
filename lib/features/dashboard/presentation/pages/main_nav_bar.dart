@@ -41,8 +41,11 @@ class _MainNavBarState extends State<MainNavBar> {
           id: 'inicio',
           icon: Icons.home_rounded,
           label: 'Inicio',
-          pageBuilder: (_) =>
-              DashboardPage(onNavigateToPagos: () => _selectTabById('pagos')),
+          pageBuilder: (_) => DashboardPage(
+            onNavigateToPagos: () => _selectTabById('pagos'),
+            onNavigateToAgendar: () => _selectTabById('agendar'),
+            onNavigateToMisClases: () => _selectTabById('mis_clases'),
+          ),
         ),
       if (FeatureFlags.showAgendarTab)
         _NavTab(

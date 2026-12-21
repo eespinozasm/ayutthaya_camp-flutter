@@ -50,3 +50,10 @@ flutter:
     - assets/growth/tier1_cut.webp
     - assets/growth/tier2_cut.webp
     - assets/growth/tier3_cut.webp
+  fonts:
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BarlowCondensed-ExtraBold.ttf
+          weight: 800

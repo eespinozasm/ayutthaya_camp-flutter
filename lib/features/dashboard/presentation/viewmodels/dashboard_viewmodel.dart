@@ -37,6 +37,12 @@ class DashboardViewModel extends ChangeNotifier {
   String? vigenciaHastaStr;
 
   // -------------------------
+  // Datos de presentación del alumno
+  // -------------------------
+  String? nombreAlumno;
+  String? photoUrl;
+
+  // -------------------------
   // Resumen de clases
   // -------------------------
   int? resumenAgendadas;
@@ -104,6 +110,8 @@ class DashboardViewModel extends ChangeNotifier {
     _lastUserData = null;
     _lastBookingsDocs = null;
 
+    nombreAlumno = null;
+    photoUrl = null;
     planNombre = null;
     clasesRestantes = null;
     vigenciaHastaStr = null;
@@ -465,6 +473,12 @@ class DashboardViewModel extends ChangeNotifier {
   /// bookings cacheados.
   void _applyUserData(Map<String, dynamic> userData) {
     _lastUserData = userData;
+
+    final nombre = (userData['nombre'] ?? userData['name'] ?? '')
+        .toString()
+        .trim();
+    nombreAlumno = nombre.isEmpty ? null : nombre;
+    photoUrl = userData['photoUrl'] as String?;
 
     membershipStatus = userData['membershipStatus'] ?? 'none';
 

@@ -11,9 +11,6 @@ class FeatureFlags {
   static const bool showAgendarTab = true;
   static const bool showMisClasesTab = true;
 
-  /// Tab "Mi Camino" (progresión gamificada del alumno).
-  static const bool showMiCaminoTab = true;
-
   /// Oculto durante la Fase 1 de acceso libre (sin membresías ni pagos).
   /// Cambiar a `true` (o terminar la fase en [AppFlags.freeAccessPhase])
   /// para que el tab Pagos reaparezca.

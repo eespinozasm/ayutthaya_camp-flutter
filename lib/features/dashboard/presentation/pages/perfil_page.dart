@@ -8,10 +8,10 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io' show File;
 
 import 'package:ayutthaya_camp/core/services/auth_email_service.dart';
-import 'package:ayutthaya_camp/core/services/ranking_service.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/login_page.dart';
-// import 'package:ayutthaya_camp/features/gamification/presentation/widgets/avatar_progress_widget.dart';
+import 'package:ayutthaya_camp/features/growth/presentation/viewmodels/growth_viewmodel.dart';
+import 'package:ayutthaya_camp/features/growth/presentation/widgets/mi_camino_section.dart';
 
 class PerfilPage extends StatefulWidget {
   const PerfilPage({super.key});
@@ -37,7 +37,6 @@ class _PerfilPageState extends State<PerfilPage> {
   bool _isRequestingDeletion = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  int _totalAttendedClasses = 0;
 
   final ImagePicker _picker = ImagePicker();
 
@@ -45,7 +44,9 @@ class _PerfilPageState extends State<PerfilPage> {
   Future<void> _refreshData() async {
     setState(() => _isRefreshing = true);
 
-    await _loadUserData();
+    final uid = context.read<AuthViewModel>().currentUser?.uid;
+    final growth = context.read<GrowthViewModel>();
+    await Future.wait([_loadUserData(), if (uid != null) growth.cargar(uid)]);
 
     setState(() => _isRefreshing = false);
 
@@ -117,9 +118,6 @@ class _PerfilPageState extends State<PerfilPage> {
           _isLoading = false;
         });
       }
-
-      // Cargar número de clases asistidas
-      await _loadAttendedClasses();
     } catch (e) {
       debugPrint('Error cargando datos del usuario: $e');
       if (mounted) {
@@ -127,31 +125,6 @@ class _PerfilPageState extends State<PerfilPage> {
           _isLoading = false;
         });
       }
-    }
-  }
-
-  Future<void> _loadAttendedClasses() async {
-    final auth = context.read<AuthViewModel>();
-    final userId = auth.currentUser?.uid;
-
-    if (userId == null) return;
-
-    try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('bookings')
-          .where('userId', isEqualTo: userId)
-          .where('status', isEqualTo: 'attended')
-          .get();
-
-      if (mounted) {
-        setState(() {
-          _totalAttendedClasses = snapshot.docs.length;
-        });
-      }
-
-      debugPrint('📊 Total de clases asistidas: $_totalAttendedClasses');
-    } catch (e) {
-      debugPrint('Error cargando clases asistidas: $e');
     }
   }
 
@@ -227,196 +200,6 @@ class _PerfilPageState extends State<PerfilPage> {
         });
       }
     }
-  }
-
-  Color _getProgressColor() {
-    if (_totalAttendedClasses <= 2) return Colors.grey;
-    if (_totalAttendedClasses <= 5) return Colors.blue;
-    if (_totalAttendedClasses <= 8) return Colors.orange;
-    return Colors.red;
-  }
-
-  String _getProgressMessage() {
-    if (_totalAttendedClasses == 0) {
-      return '¡Comienza tu viaje! 🥊';
-    } else if (_totalAttendedClasses <= 2) {
-      return 'Descansando 🪑';
-    } else if (_totalAttendedClasses <= 5) {
-      return 'Calentando 🚶';
-    } else if (_totalAttendedClasses <= 8) {
-      return 'En Movimiento 🏃';
-    } else {
-      return '¡Imparable! 🥊';
-    }
-  }
-
-  // Color por tier del sistema de rangos.
-  static const Map<String, Color> _tierColors = {
-    'Nak Rian': Color(0xFFB08D57), // bronce/cobre real (no naranjo)
-    'Nak Muay': Color(0xFFC0C0C0), // plateado
-    'Nak Su': Color(0xFFFFD700), // dorado
-    'Yod Muay': Color(0xFF7FDBFF), // celeste/diamante
-  };
-
-  Color _tierColor(String tier) => _tierColors[tier] ?? Colors.grey;
-
-  Widget _buildRankBadge() {
-    final rango = RankingService.rangoDesdeClases(_totalAttendedClasses);
-    final color = _tierColor(rango.tier);
-    // Borde, glow y texto en un tono un poco más claro que el base del tier
-    // (p. ej. cobre claro sobre bronce) para asegurar contraste sobre fondo oscuro.
-    final accent = Color.lerp(color, Colors.white, 0.25)!;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent, width: 1.5),
-        boxShadow: [
-          BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 12),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.military_tech, color: accent, size: 18),
-          const SizedBox(width: 6),
-          Text(
-            rango.nombre,
-            style: TextStyle(
-              color: accent,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRankProgress() {
-    const umbral = RankingService.clasesPorDivision;
-    final progreso = RankingService.progresoEnDivision(_totalAttendedClasses);
-    final siguiente = RankingService.siguienteRango(_totalAttendedClasses);
-    final faltan = RankingService.clasesParaSiguienteRango(
-      _totalAttendedClasses,
-    );
-    final actual = RankingService.rangoDesdeClases(_totalAttendedClasses);
-    final color = _tierColor((siguiente ?? actual).tier);
-
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Progreso',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            Text(
-              '$progreso/$umbral clases',
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: progreso / umbral,
-            minHeight: 8,
-            backgroundColor: Colors.white12,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          siguiente == null
-              ? '¡Rango máximo alcanzado! 🏆'
-              : 'Te faltan $faltan ${faltan == 1 ? 'clase' : 'clases'} para ${siguiente.nombre}',
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRankMilestones() {
-    final actual = RankingService.rangoDesdeClases(_totalAttendedClasses);
-    final ventana = RankingService.ventanaDeRangos(_totalAttendedClasses);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: ventana.map((rango) {
-        final achieved = rango.index <= actual.index;
-        final faltan =
-            RankingService.clasesParaRango(rango.index) - _totalAttendedClasses;
-        final color = achieved ? _tierColor(rango.tier) : Colors.grey.shade700;
-
-        return Expanded(
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: achieved
-                      ? color.withValues(alpha: 0.2)
-                      : Colors.grey.shade900,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: achieved ? color : Colors.grey.shade800,
-                    width: 2,
-                  ),
-                ),
-                child: Icon(
-                  Icons.military_tech,
-                  color: achieved ? color : Colors.grey.shade700,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                rango.nombre,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: achieved ? color : Colors.grey.shade600,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                achieved ? 'Obtenido' : 'Faltan $faltan',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: achieved
-                      ? color.withValues(alpha: 0.8)
-                      : Colors.grey.shade700,
-                  fontSize: 10,
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
   }
 
   Future<void> _selectBirthDate() async {
@@ -832,198 +615,8 @@ class _PerfilPageState extends State<PerfilPage> {
 
                       const SizedBox(height: 24),
 
-                      // COMMENTED OUT: Rive Avatar de progreso
-                      /*
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1A1A1A),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: const Color(0xFFFF6A00).withValues(alpha: 0.2),
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          // Título de la sección
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.emoji_events,
-                                color: Color(0xFFFF6A00),
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'Tu Progreso',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Avatar animado
-                          AvatarProgressWidget(
-                            totalClasses: _totalAttendedClasses,
-                            size: 200,
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          // Contador de clases
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F0F0F),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: _getProgressColor().withValues(alpha: 0.3),
-                                width: 1,
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  '$_totalAttendedClasses',
-                                  style: TextStyle(
-                                    color: _getProgressColor(),
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.bold,
-                                    height: 1.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _totalAttendedClasses == 1
-                                      ? 'Clase Completada'
-                                      : 'Clases Completadas',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _getProgressMessage(),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: _getProgressColor(),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    */
-
-                      // NEW: Pixel Art Fighter Avatar
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A1A1A),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFFF6A00,
-                            ).withValues(alpha: 0.2),
-                            width: 1,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            // Título de la sección
-                            const Text(
-                              'Tu Luchador',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Badge del rango actual (tier + división)
-                            _buildRankBadge(),
-
-                            const SizedBox(height: 16),
-
-                            // Progreso hacia la siguiente división
-                            _buildRankProgress(),
-
-                            const SizedBox(height: 20),
-
-                            // Contador de clases
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0F0F0F),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _getProgressColor().withValues(
-                                    alpha: 0.3,
-                                  ),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    '$_totalAttendedClasses',
-                                    style: TextStyle(
-                                      color: _getProgressColor(),
-                                      fontSize: 32,
-                                      fontWeight: FontWeight.bold,
-                                      height: 1.0,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _totalAttendedClasses == 1
-                                        ? 'Clase Completada'
-                                        : 'Clases Completadas',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    _getProgressMessage(),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: _getProgressColor(),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Próximos rangos a alcanzar
-                            _buildRankMilestones(),
-                          ],
-                        ),
-                      ),
+                      // Mi Camino: avatar, rango, racha y misiones
+                      const MiCaminoSection(),
 
                       const SizedBox(height: 32),
 

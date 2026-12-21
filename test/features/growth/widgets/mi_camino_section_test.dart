@@ -4,13 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:ayutthaya_camp/features/growth/presentation/pages/mi_camino_page.dart';
+import 'package:ayutthaya_camp/features/growth/presentation/widgets/mi_camino_section.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/viewmodels/growth_viewmodel.dart';
 
 Widget _app(GrowthViewModel vm) {
   return ChangeNotifierProvider.value(
     value: vm,
-    child: const MaterialApp(home: MiCaminoPage(uidOverride: 'u1')),
+    child: const MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(child: MiCaminoSection(uidOverride: 'u1')),
+      ),
+    ),
   );
 }
 

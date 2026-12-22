@@ -760,3 +760,317 @@ class _DashDayCell extends StatelessWidget {
     );
   }
 }
+
+enum DashButtonKind { primary, secondary, success, danger, ghost }
+
+/// Botón estándar de la app: texto en fuente display, mayúsculas, con
+/// variantes y estado de carga.
+class DashButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final DashButtonKind kind;
+  final bool loading;
+  final double height;
+  final double fontSize;
+
+  const DashButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.kind = DashButtonKind.primary,
+    this.loading = false,
+    this.height = 52,
+    this.fontSize = 18,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !loading;
+    final (Color bg, Color fg, Color? border, Color? glow) = switch (kind) {
+      DashButtonKind.primary => (
+        DashColors.orange,
+        Colors.white,
+        null,
+        DashColors.orange,
+      ),
+      DashButtonKind.success => (
+        DashColors.green,
+        Colors.white,
+        null,
+        DashColors.green,
+      ),
+      DashButtonKind.secondary => (
+        Colors.transparent,
+        Colors.white.withValues(alpha: 0.88),
+        Colors.white.withValues(alpha: 0.16),
+        null,
+      ),
+      DashButtonKind.danger => (
+        Colors.transparent,
+        const Color(0xFFF87171),
+        DashColors.red.withValues(alpha: 0.5),
+        null,
+      ),
+      DashButtonKind.ghost => (
+        Colors.transparent,
+        DashColors.orange,
+        null,
+        null,
+      ),
+    };
+
+    final solid =
+        kind == DashButtonKind.primary || kind == DashButtonKind.success;
+    final background = enabled
+        ? bg
+        : (solid ? Colors.white.withValues(alpha: 0.08) : Colors.transparent);
+    final foreground = enabled ? fg : Colors.white.withValues(alpha: 0.38);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? onPressed : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        height: height,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(14),
+          border: border != null
+              ? Border.all(
+                  color: enabled
+                      ? border
+                      : Colors.white.withValues(alpha: 0.08),
+                  width: 1.5,
+                )
+              : null,
+          boxShadow: enabled && glow != null
+              ? [
+                  BoxShadow(
+                    color: glow.withValues(alpha: 0.32),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ]
+              : null,
+        ),
+        child: loading
+            ? SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: solid ? Colors.white : DashColors.orange,
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 20, color: foreground),
+                    const SizedBox(width: 9),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: dashDisplay(
+                        size: fontSize,
+                        color: foreground,
+                        letterSpacing: 2.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// Campo de texto con la etiqueta siempre visible dentro del borde.
+class DashTextField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String label;
+  final String? hint;
+  final IconData? icon;
+  final Widget? suffix;
+  final bool obscureText;
+  final bool enabled;
+  final bool readOnly;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onTap;
+  final int maxLines;
+  final int? maxLength;
+  final Iterable<String>? autofillHints;
+  final FocusNode? focusNode;
+  final TextCapitalization textCapitalization;
+
+  const DashTextField({
+    super.key,
+    this.controller,
+    required this.label,
+    this.hint,
+    this.icon,
+    this.suffix,
+    this.obscureText = false,
+    this.enabled = true,
+    this.readOnly = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.validator,
+    this.onChanged,
+    this.onSubmitted,
+    this.onTap,
+    this.maxLines = 1,
+    this.maxLength,
+    this.autofillHints,
+    this.focusNode,
+    this.textCapitalization = TextCapitalization.none,
+  });
+
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final trailing =
+        suffix ??
+        (icon != null
+            ? Icon(
+                icon,
+                size: 20,
+                color: enabled
+                    ? Colors.white.withValues(alpha: 0.5)
+                    : Colors.white.withValues(alpha: 0.25),
+              )
+            : null);
+    return TextFormField(
+      controller: controller,
+      focusNode: focusNode,
+      enabled: enabled,
+      readOnly: readOnly,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      validator: validator,
+      onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
+      onTap: onTap,
+      maxLines: obscureText ? 1 : maxLines,
+      maxLength: maxLength,
+      autofillHints: autofillHints,
+      textCapitalization: textCapitalization,
+      cursorColor: DashColors.orange,
+      style: TextStyle(
+        color: enabled ? Colors.white : Colors.white.withValues(alpha: 0.55),
+        fontSize: 16,
+      ),
+      decoration: InputDecoration(
+        labelText: label.toUpperCase(),
+        hintText: hint,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: dashDisplay(
+          size: 14,
+          weight: FontWeight.w700,
+          color: Colors.white.withValues(alpha: 0.55),
+          letterSpacing: 2,
+        ),
+        floatingLabelStyle: dashDisplay(
+          size: 14,
+          weight: FontWeight.w700,
+          color: Colors.white.withValues(alpha: 0.6),
+          letterSpacing: 2,
+        ),
+        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
+        counterStyle: TextStyle(color: DashColors.muted, fontSize: 12),
+        errorStyle: const TextStyle(color: Color(0xFFF87171), fontSize: 12.5),
+        suffixIcon: trailing == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: trailing,
+              ),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 40,
+          minHeight: 40,
+        ),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.04),
+        contentPadding: const EdgeInsets.fromLTRB(16, 18, 12, 14),
+        border: _border(DashColors.line),
+        enabledBorder: _border(DashColors.line),
+        disabledBorder: _border(DashColors.line),
+        focusedBorder: _border(DashColors.orange.withValues(alpha: 0.8), 1.5),
+        errorBorder: _border(DashColors.red.withValues(alpha: 0.7)),
+        focusedErrorBorder: _border(DashColors.red, 1.5),
+      ),
+    );
+  }
+}
+
+/// Hoja inferior estándar (reemplaza a los AlertDialog): fondo oscuro, borde
+/// superior redondeado y asa. El contenido lo define [builder].
+Future<T?> showDashSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isDismissible = true,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    isDismissible: isDismissible,
+    enableDrag: isDismissible,
+    backgroundColor: const Color(0xFF171717),
+    barrierColor: Colors.black.withValues(alpha: 0.6),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+    ),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 18),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              builder(ctx),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Espacio mínimo que deben dejar al final los scrolls de las pantallas que
+/// viven bajo la barra inferior flotante. Con `Scaffold.extendBody` el
+/// `MediaQuery.padding.bottom` del cuerpo ya incluye la altura de la barra.
+double dashNavClearance(BuildContext context, {double extra = 16}) =>
+    MediaQuery.paddingOf(context).bottom + extra;

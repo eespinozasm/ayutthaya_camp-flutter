@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/announcement.dart';
 import '../viewmodels/announcement_viewmodel.dart';
+import 'admin_ann_logic.dart';
 
 /// Banner de anuncios activos en el inicio del alumno. Cada anuncio puede
 /// descartarse; el descarte se guarda por dispositivo (SharedPreferences).
@@ -41,12 +42,6 @@ class _AnnouncementsBannerState extends State<AnnouncementsBanner> {
     await prefs.setStringList(_prefsKey, _dismissed.take(50).toList());
   }
 
-  static const _typeStyle = {
-    'general': (Icons.campaign, Color(0xFFFF6A00)),
-    'suspension': (Icons.event_busy, Color(0xFFEF4444)),
-    'producto': (Icons.local_offer, Color(0xFF10B981)),
-  };
-
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
@@ -63,9 +58,10 @@ class _AnnouncementsBannerState extends State<AnnouncementsBanner> {
         return Column(
           children: [
             for (final a in visibles) ...[
-              _AnnouncementCard(
-                announcement: a,
-                style: _typeStyle[a.type] ?? _typeStyle['general']!,
+              AnnouncementCardView(
+                title: a.title,
+                message: a.message,
+                type: a.type,
                 onDismiss: () => _dismiss(a.id!),
               ),
               const SizedBox(height: 12),
@@ -77,58 +73,77 @@ class _AnnouncementsBannerState extends State<AnnouncementsBanner> {
   }
 }
 
-class _AnnouncementCard extends StatelessWidget {
-  final Announcement announcement;
-  final (IconData, Color) style;
-  final VoidCallback onDismiss;
+/// Tarjeta de un anuncio: tinte y borde del color del tipo, icono a la
+/// izquierda y, si [onDismiss] no es null, un botón para descartarlo. La usan
+/// el banner del alumno y la vista previa del formulario del admin.
+class AnnouncementCardView extends StatelessWidget {
+  final String title;
+  final String message;
+  final String type;
+  final VoidCallback? onDismiss;
 
-  const _AnnouncementCard({
-    required this.announcement,
-    required this.style,
-    required this.onDismiss,
+  const AnnouncementCardView({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.type,
+    this.onDismiss,
   });
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = style;
+    final style = announcementTypeStyle(type);
+    final color = style.color;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(14, 12, onDismiss == null ? 14 : 4, 12),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 28),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(style.icon, color: color, size: 24),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  announcement.title,
+                  title,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
-                  announcement.message,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  message,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.75),
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close, color: Colors.white54, size: 20),
-            onPressed: onDismiss,
-            tooltip: 'Descartar',
-          ),
+          if (onDismiss != null)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.close,
+                color: Colors.white.withValues(alpha: 0.5),
+                size: 20,
+              ),
+              onPressed: onDismiss,
+              tooltip: 'Descartar',
+            ),
         ],
       ),
     );

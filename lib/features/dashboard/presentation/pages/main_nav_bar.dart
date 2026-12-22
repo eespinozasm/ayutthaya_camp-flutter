@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/feature_flags.dart';
-import '../../../../core/ui/dash_components.dart';
+import '../../../../core/ui/dash_nav.dart';
+import '../../../../core/ui/dash_style.dart';
 import 'dashboard_page.dart';
 import 'agendar_page.dart';
 import 'mis_clases_page.dart';
@@ -97,120 +98,21 @@ class _MainNavBarState extends State<MainNavBar> {
     final selectedIndex = _selectedIndex.clamp(0, tabs.length - 1);
     final currentPage = tabs[selectedIndex].pageBuilder(context);
 
-    // Distribución simétrica alrededor del FAB central: mitad de los tabs
-    // visibles a la izquierda y mitad a la derecha.
-    final splitIndex = (tabs.length / 2).ceil();
-    final leftTabs = tabs.sublist(0, splitIndex);
-    final rightTabs = tabs.sublist(splitIndex);
-
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
+      backgroundColor: DashColors.bg,
+      // El contenido pasa por detrás de la isla flotante.
+      extendBody: true,
       body: currentPage,
-      // En web no hay check-in QR: sin FAB ni notch (ver FeatureFlags).
-      floatingActionButton: !FeatureFlags.enableQrCheckIn
-          ? null
-          : Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6A00), Color(0xFFFF8534)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFF6A00).withValues(alpha: 0.6),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
-                  ),
-                  BoxShadow(
-                    color: const Color(0xFFFF6A00).withValues(alpha: 0.3),
-                    blurRadius: 40,
-                    spreadRadius: 5,
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: _onQRPressed,
-                  borderRadius: BorderRadius.circular(35),
-                  child: const Center(
-                    child: Icon(
-                      Icons.qr_code_scanner,
-                      size: 36,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF1A1A1A),
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 10.0,
-        elevation: 8,
-        // Sin borde superior: una línea recta queda cortada por el notch del
-        // FAB. La separación visual la dan la elevation y el color del bar.
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (var i = 0; i < leftTabs.length; i++)
-                      _buildNavItem(
-                        tab: leftTabs[i],
-                        index: i,
-                        selectedIndex: selectedIndex,
-                      ),
-                  ],
-                ),
-              ),
-              // Espacio para el botón flotante QR
-              if (FeatureFlags.enableQrCheckIn) const SizedBox(width: 80),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (var i = 0; i < rightTabs.length; i++)
-                      _buildNavItem(
-                        tab: rightTabs[i],
-                        index: splitIndex + i,
-                        selectedIndex: selectedIndex,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      // En web no hay check-in QR: sin botón central (ver FeatureFlags).
+      bottomNavigationBar: DashFloatingNav(
+        items: [
+          for (final tab in tabs)
+            DashNavEntry(icon: tab.icon, label: tab.label),
+        ],
+        selectedIndex: selectedIndex,
+        onSelect: (index) => setState(() => _selectedIndex = index),
+        onCenterTap: FeatureFlags.enableQrCheckIn ? _onQRPressed : null,
       ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required _NavTab tab,
-    required int index,
-    required int selectedIndex,
-  }) {
-    return DashNavItem(
-      icon: tab.icon,
-      label: tab.label,
-      selected: selectedIndex == index,
-      onTap: () {
-        setState(() {
-          _selectedIndex = index;
-        });
-      },
     );
   }
 }

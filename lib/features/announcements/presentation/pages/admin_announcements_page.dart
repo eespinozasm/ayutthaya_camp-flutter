@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
+import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_perfil_common.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
+
 import '../../models/announcement.dart';
 import '../viewmodels/announcement_viewmodel.dart';
+import '../widgets/admin_ann_logic.dart';
+import '../widgets/admin_ann_widgets.dart';
 
 class AdminAnnouncementsPage extends StatefulWidget {
   const AdminAnnouncementsPage({super.key});
@@ -18,11 +24,13 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
   final _message = TextEditingController();
   String _type = 'general';
 
-  static const _types = [
-    ('general', '📢 Aviso'),
-    ('suspension', '🚫 Suspensión'),
-    ('producto', '🛍️ Venta'),
-  ];
+  late final Stream<List<Announcement>> _historial;
+
+  @override
+  void initState() {
+    super.initState();
+    _historial = context.read<AnnouncementViewModel>().allAnnouncements;
+  }
 
   @override
   void dispose() {
@@ -67,168 +75,35 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
     final vm = context.watch<AnnouncementViewModel>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
-      appBar: AppBar(
-        title: const Text('Anuncios'),
-        backgroundColor: const Color(0xFF1A1A1A),
-        foregroundColor: Colors.white,
-      ),
+      backgroundColor: DashColors.bg,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 700),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Form(
-                    key: _formKey,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const AdminPushedHeader(
+                  title: 'Anuncios',
+                  subtitle: 'Avisa a todos los alumnos',
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Nuevo anuncio',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        _form(vm),
+                        const DashSectionHeader(
+                          'Historial',
+                          padding: EdgeInsets.fromLTRB(2, 24, 2, 10),
                         ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final (value, label) in _types)
-                              ChoiceChip(
-                                label: Text(label),
-                                selected: _type == value,
-                                selectedColor: const Color(
-                                  0xFFFF6A00,
-                                ).withValues(alpha: 0.3),
-                                labelStyle: const TextStyle(
-                                  color: Colors.white,
-                                ),
-                                backgroundColor: const Color(0xFF1A1A1A),
-                                onSelected: (_) =>
-                                    setState(() => _type = value),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _title,
-                          maxLength: 60,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: _inputDecoration('Título'),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Ingresa un título'
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _message,
-                          maxLines: 4,
-                          maxLength: 300,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: _inputDecoration('Mensaje'),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Ingresa el mensaje'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton.icon(
-                          onPressed: vm.isPublishing ? null : _publish,
-                          icon: vm.isPublishing
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.campaign),
-                          label: const Text(
-                            'Publicar y notificar a los alumnos',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFF6A00),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                          ),
-                        ),
+                        _historyList(vm),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Historial',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  StreamBuilder<List<Announcement>>(
-                    stream: vm.allAnnouncements,
-                    builder: (context, snap) {
-                      if (!snap.hasData) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-                      final items = snap.data!;
-                      if (items.isEmpty) {
-                        return const Text(
-                          'Aún no hay anuncios.',
-                          style: TextStyle(color: Colors.white54),
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final a in items)
-                            Card(
-                              color: const Color(0xFF1A1A1A),
-                              child: ListTile(
-                                title: Text(
-                                  a.title,
-                                  style: TextStyle(
-                                    color: a.active
-                                        ? Colors.white
-                                        : Colors.white38,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${a.message}\n${a.authorName}'
-                                  '${a.createdAt != null ? ' · ${a.createdAt!.day}/${a.createdAt!.month}/${a.createdAt!.year}' : ''}',
-                                  style: const TextStyle(color: Colors.white54),
-                                ),
-                                isThreeLine: true,
-                                trailing: a.active
-                                    ? IconButton(
-                                        tooltip: 'Desactivar',
-                                        icon: const Icon(
-                                          Icons.visibility_off,
-                                          color: Color(0xFFFF6A00),
-                                        ),
-                                        onPressed: () => vm.deactivate(a.id!),
-                                      )
-                                    : const Text(
-                                        'Inactivo',
-                                        style: TextStyle(color: Colors.white38),
-                                      ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -236,12 +111,93 @@ class _AdminAnnouncementsPageState extends State<AdminAnnouncementsPage> {
     );
   }
 
-  InputDecoration _inputDecoration(String label) => InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(color: Colors.white70),
-    counterStyle: const TextStyle(color: Colors.white38),
-    filled: true,
-    fillColor: const Color(0xFF1A1A1A),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-  );
+  Widget _form(AnnouncementViewModel vm) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AdminAnnTypeSelector(
+            value: _type,
+            onChanged: (v) => setState(() => _type = v),
+          ),
+          const SizedBox(height: 14),
+          DashTextField(
+            controller: _title,
+            label: 'Título',
+            maxLength: annTitleMax,
+            textInputAction: TextInputAction.next,
+            validator: validateAnnouncementTitle,
+          ),
+          const SizedBox(height: 6),
+          DashTextField(
+            controller: _message,
+            label: 'Mensaje',
+            maxLines: 4,
+            maxLength: annMessageMax,
+            validator: validateAnnouncementMessage,
+          ),
+          const DashSectionHeader(
+            'Así lo verán',
+            padding: EdgeInsets.fromLTRB(2, 10, 2, 10),
+          ),
+          ListenableBuilder(
+            listenable: Listenable.merge([_title, _message]),
+            builder: (context, _) => AdminAnnPreview(
+              type: _type,
+              title: _title.text,
+              message: _message.text,
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminFitButton(
+            label: 'Publicar y notificar a los alumnos',
+            icon: Icons.campaign,
+            height: 54,
+            fontSize: 18,
+            loading: vm.isPublishing,
+            onPressed: _publish,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _historyList(AnnouncementViewModel vm) {
+    return StreamBuilder<List<Announcement>>(
+      stream: _historial,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Text(
+            'No se pudo cargar el historial.',
+            style: TextStyle(color: DashColors.muted),
+          );
+        }
+        if (!snap.hasData) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(color: DashColors.orange),
+            ),
+          );
+        }
+        final items = snap.data!;
+        if (items.isEmpty) {
+          return Text(
+            'Aún no hay anuncios.',
+            style: TextStyle(color: DashColors.muted),
+          );
+        }
+        return Column(
+          children: [
+            for (final a in items)
+              AdminAnnHistoryCard(
+                announcement: a,
+                onDeactivate: a.id == null ? null : () => vm.deactivate(a.id!),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

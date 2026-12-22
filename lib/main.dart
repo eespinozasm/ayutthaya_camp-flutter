@@ -7,11 +7,14 @@ import 'firebase_env.dart';
 import 'app/app.dart';
 import 'core/services/config_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/ui/dash_system_ui.dart';
 
 Future<void> main() async {
   // URLs limpias en web (sin #), p. ej. /beta en vez de /#/beta
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
+  // Pantalla completa: el fondo se dibuja también tras las barras del sistema.
+  await configureDashSystemUi();
 
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.dumpErrorToConsole(details);

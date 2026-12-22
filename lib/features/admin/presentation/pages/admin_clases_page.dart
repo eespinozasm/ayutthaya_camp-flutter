@@ -246,7 +246,12 @@ class _ListaDeClases extends StatelessWidget {
 
             return conFecha(
               ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  0,
+                  20,
+                  dashNavClearance(context, extra: 24),
+                ),
                 itemCount: schedules.length,
                 itemBuilder: (context, index) {
                   final schedule = schedules[index];

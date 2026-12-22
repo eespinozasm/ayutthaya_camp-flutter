@@ -21,6 +21,8 @@ import '../features/announcements/presentation/viewmodels/announcement_viewmodel
 import '../features/growth/presentation/viewmodels/growth_viewmodel.dart';
 
 import 'theme.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import '../core/ui/dash_system_ui.dart';
 
 class Routes {
   static const login = '/login';
@@ -82,6 +84,12 @@ class App extends StatelessWidget {
         title: 'Ayutthaya',
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
+
+        // Barras del sistema transparentes con iconos claros (pantalla completa).
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: kDashSystemUiStyle,
+          child: child ?? const SizedBox.shrink(),
+        ),
 
         // Configuración de localización para español
         localizationsDelegates: const [

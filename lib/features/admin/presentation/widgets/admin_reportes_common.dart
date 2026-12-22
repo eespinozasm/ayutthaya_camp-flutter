@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 
 /// Azul de acento del panel de reportes (mockups/admin_mejora.html: --bl).
 const adminReportesBlue = Color(0xFF60A5FA);
@@ -17,6 +18,11 @@ typedef AdminReportStreamFactory =
 
 /// Relleno del scroll de cada pestaña.
 const adminReportesScrollPadding = EdgeInsets.fromLTRB(18, 12, 18, 28);
+
+/// Igual que [adminReportesScrollPadding] pero dejando espacio para la barra
+/// inferior flotante.
+EdgeInsets adminReportesScrollPaddingOf(BuildContext context) =>
+    EdgeInsets.fromLTRB(18, 12, 18, dashNavClearance(context, extra: 24));
 
 // ---------------------------------------------------------------------------
 // Selector de período

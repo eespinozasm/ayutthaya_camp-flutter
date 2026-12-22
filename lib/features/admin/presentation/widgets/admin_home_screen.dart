@@ -6,6 +6,7 @@ import 'admin_home_classes_rail.dart';
 import 'admin_home_header.dart';
 import 'admin_home_hero.dart';
 import 'admin_home_logic.dart';
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 
 /// Pantalla completa del inicio admin. No sabe de Firestore ni de Provider:
 /// recibe los datos ya calculados, lo que permite probarla con datos de
@@ -101,7 +102,7 @@ class _Content extends StatelessWidget {
       backgroundColor: DashColors.surface,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: dashNavClearance(context, extra: 24)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

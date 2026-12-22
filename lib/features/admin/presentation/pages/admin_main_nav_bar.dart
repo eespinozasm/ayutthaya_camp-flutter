@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/ui/dash_components.dart';
-import '../../../../core/ui/dash_style.dart';
+import '../../../../core/ui/dash_nav.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../widgets/admin_home_logic.dart';
 import 'admin_dashboard_page.dart';
@@ -115,31 +114,15 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F0F),
-      body: SafeArea(child: currentPage),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: DashColors.surface,
-          border: Border(top: BorderSide(color: DashColors.line)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  Expanded(
-                    child: DashNavItem(
-                      icon: items[i].icon,
-                      label: items[i].label,
-                      selected: selectedIndex == i,
-                      onTap: () => setState(() => _selectedIndex = i),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+      extendBody: true,
+      body: SafeArea(bottom: false, child: currentPage),
+      bottomNavigationBar: DashFloatingNav(
+        items: [
+          for (final item in items)
+            DashNavEntry(icon: item.icon, label: item.label),
+        ],
+        selectedIndex: selectedIndex,
+        onSelect: (i) => setState(() => _selectedIndex = i),
       ),
     );
   }

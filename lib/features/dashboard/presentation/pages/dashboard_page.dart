@@ -17,6 +17,7 @@ import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import '../widgets/mini_camino_card.dart';
 import '../widgets/next_class_hero.dart';
 import '../widgets/week_strip.dart';
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 
 // TODO: ajusta el import a la página real donde el alumno elige escuela/plan/sube comprobante
 // import '../../seleccion_escuela/presentation/pages/seleccion_escuela_page.dart';
@@ -196,13 +197,19 @@ class _DashboardPageState extends State<DashboardPage> {
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
           onRefresh: _refreshData,
           color: DashColors.orange,
           backgroundColor: DashColors.surface,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
+            padding: EdgeInsets.fromLTRB(
+              18,
+              8,
+              18,
+              dashNavClearance(context, extra: 24),
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),

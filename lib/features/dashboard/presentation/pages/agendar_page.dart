@@ -559,7 +559,12 @@ class _AgendarPageState extends State<AgendarPage> {
         return Stack(
           children: [
             ListView.builder(
-              padding: const EdgeInsets.fromLTRB(18, 6, 18, 56),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                6,
+                18,
+                dashNavClearance(context, extra: 24),
+              ),
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final item = items[index];

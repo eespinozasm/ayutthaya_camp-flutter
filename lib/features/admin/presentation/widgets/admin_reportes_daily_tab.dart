@@ -86,7 +86,7 @@ class _DailyContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final cupo = data.cupoComun;
     return ListView(
-      padding: adminReportesScrollPadding,
+      padding: adminReportesScrollPaddingOf(context),
       children: [
         AdminReportesKpiGrid(
           cards: [

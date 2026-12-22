@@ -207,7 +207,12 @@ class _AdminAlumnosPageState extends State<AdminAlumnosPage> {
           : ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                14,
+                18,
+                dashNavClearance(context, extra: 24),
+              ),
               itemCount: visibles.length,
               itemBuilder: (context, i) {
                 final item = visibles[i];

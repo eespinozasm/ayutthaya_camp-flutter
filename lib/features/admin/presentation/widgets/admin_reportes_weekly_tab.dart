@@ -114,7 +114,7 @@ class _WeeklyContent extends StatelessWidget {
     };
 
     return ListView(
-      padding: adminReportesScrollPadding,
+      padding: adminReportesScrollPaddingOf(context),
       children: [
         AdminReportesKpiGrid(
           cards: [

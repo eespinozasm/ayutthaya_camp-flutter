@@ -90,7 +90,7 @@ class _MonthlyContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: adminReportesScrollPadding,
+      padding: adminReportesScrollPaddingOf(context),
       children: [
         AdminReportesKpiGrid(
           cards: [

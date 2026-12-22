@@ -31,9 +31,15 @@ class AdminDashboardViewModel extends ChangeNotifier {
   int pendingPayments = 0;
   int expiringMemberships = 0;
 
-  /// Reservas con asistencia confirmada por el alumno que esperan aprobación
-  /// del admin (de cualquier fecha).
-  int pendingAttendanceApprovals = 0;
+  /// Asistencias confirmadas por el alumno que esperan aprobación del admin
+  /// (de cualquier fecha), por instructor de la clase.
+  Map<String, int> _pendingApprovalsByInstructor = {};
+
+  /// Total por aprobar; con [soloInstructor], solo las de sus clases.
+  int pendingAttendanceApprovals({String? soloInstructor}) =>
+      soloInstructor == null
+      ? _pendingApprovalsByInstructor.values.fold(0, (a, b) => a + b)
+      : _pendingApprovalsByInstructor[soloInstructor] ?? 0;
 
   // Asistencia por clase
   Map<String, Map<String, dynamic>> scheduleStats = {};
@@ -199,10 +205,14 @@ class AdminDashboardViewModel extends ChangeNotifier {
       }).toList();
 
       // Asistencias esperando aprobación (no depende del día)
-      pendingAttendanceApprovals = docs.where((doc) {
+      final pendientes = <String, int>{};
+      for (final doc in docs) {
         final data = doc.data() as Map<String, dynamic>;
-        return data['status'] == 'pendingApproval';
-      }).length;
+        if (data['status'] != 'pendingApproval') continue;
+        final instructor = (data['instructor'] ?? '').toString();
+        pendientes[instructor] = (pendientes[instructor] ?? 0) + 1;
+      }
+      _pendingApprovalsByInstructor = pendientes;
 
       // Total asistencias hoy
       totalAsistencias = todayBookings.where((doc) {

@@ -218,7 +218,7 @@ void main() {
       ]);
     });
 
-    test('asistencias por aprobar va primero y lleva a Clases', () {
+    test('asistencias por aprobar va primero y lleva a su lista', () {
       final alertas = construirAlertas(
         const AdminHomeData(asistenciasPorAprobar: 3, pagosPendientes: 1),
         _a(12),
@@ -226,7 +226,7 @@ void main() {
       expect(alertas.first.tipo, AdminAlertaTipo.asistenciasPorAprobar);
       expect(alertas.first.titulo, '3 asistencias por aprobar');
       expect(alertas.first.accion, 'REVISAR');
-      expect(alertas.first.destino, AdminHomeDestino.clases);
+      expect(alertas.first.destino, AdminHomeDestino.asistenciasPendientes);
     });
 
     test('clase casi llena (>= 90%) en rojo', () {

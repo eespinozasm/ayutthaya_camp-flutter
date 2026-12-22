@@ -51,28 +51,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     super.dispose();
   }
 
-  AdminHomeData _datosDe(AdminDashboardViewModel vm) => AdminHomeData(
-    asistenciasPorAprobar: vm.pendingAttendanceApprovals,
-    asistenciasHoy: vm.totalAsistencias,
-    capacidadHoy: vm.capacidadTotalHoy,
-    clasesCompletadas: vm.clasesCompletadas,
-    clasesTotales: vm.clasesTotales,
-    nuevosAlumnos: vm.alumnosNuevos,
-    ingresos: vm.pagosRecibidos,
-    pagosPendientes: vm.pendingPayments,
-    alumnosPorAprobar: vm.pendingUsers,
-    membresiasPorVencer: vm.expiringMemberships,
-    clases: construirClasesHoy(
-      vm.scheduleStats,
-      capacidadTotalHoy: vm.capacidadTotalHoy,
-      clasesTotales: vm.clasesTotales,
-    ),
-  );
+  AdminHomeData _datosDe(AdminDashboardViewModel vm, String? soloInstructor) =>
+      AdminHomeData(
+        asistenciasPorAprobar: vm.pendingAttendanceApprovals(
+          soloInstructor: soloInstructor,
+        ),
+        asistenciasHoy: vm.totalAsistencias,
+        capacidadHoy: vm.capacidadTotalHoy,
+        clasesCompletadas: vm.clasesCompletadas,
+        clasesTotales: vm.clasesTotales,
+        nuevosAlumnos: vm.alumnosNuevos,
+        ingresos: vm.pagosRecibidos,
+        pagosPendientes: vm.pendingPayments,
+        alumnosPorAprobar: vm.pendingUsers,
+        membresiasPorVencer: vm.expiringMemberships,
+        clases: construirClasesHoy(
+          vm.scheduleStats,
+          capacidadTotalHoy: vm.capacidadTotalHoy,
+          clasesTotales: vm.clasesTotales,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthViewModel>();
     final uid = auth.currentUser?.uid;
+    final soloInstructor = auth.seesOnlyOwnClasses ? auth.instructorName : null;
 
     return ChangeNotifierProvider(
       create: (_) => AdminDashboardViewModel(),
@@ -83,7 +87,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           return AdminHomeScreen(
             loading: viewModel.loading && !_cargadoAlgunaVez,
             errorMsg: viewModel.errorMsg,
-            data: _datosDe(viewModel),
+            data: _datosDe(viewModel, soloInstructor),
             now: DateTime.now(),
             onRefresh: viewModel.reload,
             onNavigate: widget.onNavigate,
@@ -98,9 +102,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ? null
                 : AdminNotificacionesBell(
                     uid: uid,
-                    soloInstructor: auth.seesOnlyOwnClasses
-                        ? auth.instructorName
-                        : null,
+                    soloInstructor: soloInstructor,
                   ),
           );
         },

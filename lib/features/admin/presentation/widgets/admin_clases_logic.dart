@@ -353,6 +353,22 @@ bool adminHayPendientesDeDecision(Iterable<Booking> bookings) => bookings.any(
       b.status == BookingStatus.pendingApproval,
 );
 
+/// Asistencias por aprobar en el orden de la lista: el día más reciente
+/// primero y, dentro del día, por hora de clase.
+List<Booking> adminOrdenarPendientes(
+  Iterable<Booking> bookings, {
+  String? soloInstructor,
+}) {
+  final lista = bookings
+      .where((b) => soloInstructor == null || b.instructor == soloInstructor)
+      .toList();
+  lista.sort((a, b) {
+    final porDia = b.classDate.compareTo(a.classDate);
+    return porDia != 0 ? porDia : a.scheduleTime.compareTo(b.scheduleTime);
+  });
+  return lista;
+}
+
 /// Iniciales para el avatar ("Diego Merino" -> "DM", "Madonna" -> "M").
 String adminIniciales(String nombre) {
   final partes = nombre

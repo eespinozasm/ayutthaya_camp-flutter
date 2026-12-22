@@ -5,9 +5,10 @@ import '../../../core/ui/dash_style.dart';
 import '../../admin/presentation/widgets/admin_perfil_common.dart';
 import '../notificaciones_logic.dart';
 
-/// Estructura común de las pantallas de notificaciones: encabezado con botón
-/// atrás y una lista agrupada por día, con estados de carga, error y vacío.
+/// Estructura común de las listas de la campana y de asistencias por aprobar:
+/// encabezado con botón atrás y una lista agrupada por día, con estados de carga, error y vacío.
 class NotificacionesScaffold<T> extends StatelessWidget {
+  final String titulo;
   final String subtitulo;
   final Stream<List<T>> stream;
   final DateTime? Function(T item) fechaDe;
@@ -18,6 +19,7 @@ class NotificacionesScaffold<T> extends StatelessWidget {
 
   const NotificacionesScaffold({
     super.key,
+    this.titulo = 'Notificaciones',
     required this.subtitulo,
     required this.stream,
     required this.fechaDe,
@@ -38,14 +40,14 @@ class NotificacionesScaffold<T> extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 700),
             child: Column(
               children: [
-                AdminPushedHeader(title: 'Notificaciones', subtitle: subtitulo),
+                AdminPushedHeader(title: titulo, subtitle: subtitulo),
                 const SizedBox(height: 8),
                 Expanded(
                   child: StreamBuilder<List<T>>(
                     stream: stream,
                     builder: (context, snap) {
                       if (snap.hasError) {
-                        debugPrint('❌ Error en notificaciones: ${snap.error}');
+                        debugPrint('❌ Error en $titulo: ${snap.error}');
                         return const _Mensaje(
                           icono: Icons.cloud_off_rounded,
                           titulo: 'No pudimos cargarlas',

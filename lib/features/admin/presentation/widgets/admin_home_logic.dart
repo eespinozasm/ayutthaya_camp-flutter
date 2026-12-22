@@ -5,7 +5,7 @@ import '../../../../core/services/attendance_window.dart';
 /// calcula a partir de lo que ya carga `AdminDashboardViewModel`.
 
 /// Dónde debería llevar el toque de una alerta o de "Ver todas".
-enum AdminHomeDestino { pagos, alumnos, clases }
+enum AdminHomeDestino { pagos, alumnos, clases, asistenciasPendientes }
 
 /// Estado de una clase de hoy según la hora actual.
 enum ClaseEstado { lista, enCurso, proxima }
@@ -62,8 +62,7 @@ class AdminHomeData {
   final int alumnosPorAprobar;
   final int membresiasPorVencer;
 
-  /// Reservas en estado pendingApproval. El ViewModel actual no lo expone,
-  /// por eso vale 0 hasta que se conecte.
+  /// Reservas en estado pendingApproval, de cualquier fecha.
   final int asistenciasPorAprobar;
   final List<AdminClaseHoy> clases;
 
@@ -249,7 +248,7 @@ List<AdminAlerta> construirAlertas(AdminHomeData data, DateTime ahora) {
             '${_plural(data.asistenciasPorAprobar, 'asistencia', 'asistencias')} por aprobar',
         subtitulo: 'Alumnos confirmaron desde la app',
         accion: 'REVISAR',
-        destino: AdminHomeDestino.clases,
+        destino: AdminHomeDestino.asistenciasPendientes,
       ),
     );
   }

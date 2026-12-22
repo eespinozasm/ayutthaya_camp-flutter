@@ -27,18 +27,19 @@ class NotificacionesService {
         .snapshots()
         .map(
           (snap) => inscripcionesPara(
-            snap.docs.map(_leer).whereType<Booking>(),
+            snap.docs.map(leerReserva).whereType<Booking>(),
             soloInstructor: soloInstructor,
           ),
         );
   }
 
-  /// Un documento mal formado no debe dejar la lista entera en error.
-  static Booking? _leer(DocumentSnapshot doc) {
+  /// Lee una reserva, o null si el documento está mal formado: uno malo no
+  /// debe dejar la lista entera en error.
+  static Booking? leerReserva(DocumentSnapshot doc) {
     try {
       return Booking.fromFirestore(doc);
     } catch (e) {
-      debugPrint('⚠️ Reserva ${doc.id} ilegible en notificaciones: $e');
+      debugPrint('⚠️ Reserva ${doc.id} ilegible: $e');
       return null;
     }
   }

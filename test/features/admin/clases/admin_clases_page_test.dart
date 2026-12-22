@@ -140,9 +140,9 @@ Future<void> _cargarFuentes() async {
   if (raiz == null) return;
   final roboto = FontLoader('Roboto');
   var hay = false;
-  for (final peso in ['regular', 'medium', 'bold']) {
+  for (final peso in ['Regular', 'Medium', 'Bold']) {
     final archivo = File(
-      '$raiz/bin/cache/artifacts/material_fonts/roboto-$peso.ttf',
+      '$raiz/bin/cache/artifacts/material_fonts/Roboto-$peso.ttf',
     );
     if (archivo.existsSync()) {
       roboto.addFont(

@@ -28,13 +28,21 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Crear: solo al registrarse (crear propio documento)
-      allow create: if request.auth.uid == userId;
+      // Crear: solo al registrarse (crear propio documento), siempre como
+      // alumno. Los admins se crean con la Cloud Function createAdminUser
+      // (Admin SDK, no pasa por estas reglas) o desde la consola.
+      allow create: if request.auth.uid == userId &&
+        request.resource.data.role == 'student';
 
-      // Actualizar: el propio usuario o admin
+      // Actualizar: admin cualquier doc; el propio usuario el suyo, pero sin
+      // tocar rol ni membresía (eso lo hace el flujo de aprobación del admin).
       allow update: if request.auth != null && (
-        request.auth.uid == userId ||
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (
+          request.auth.uid == userId &&
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role', 'membershipStatus', 'expirationDate'])
+        )
       );
 
       allow delete: if false;  // No permitir eliminar

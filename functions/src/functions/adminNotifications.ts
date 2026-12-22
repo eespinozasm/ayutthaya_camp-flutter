@@ -15,16 +15,31 @@ import {logger} from "firebase-functions";
 import {collectTokens} from "./fcmTokens";
 
 /**
+ * Los coaches (classVisibility == 'own') solo gestionan sus clases: las
+ * alertas de gestión del gimnasio (nuevos usuarios, comprobantes de pago)
+ * son para los dueños, que ven todas las clases ('all' o sin campo).
+ * @param {Record<string, unknown>|undefined} data Datos del doc del admin.
+ * @return {boolean} true si el admin recibe las alertas de dueño.
+ */
+export function receivesOwnerAlerts(
+  data: Record<string, unknown> | undefined,
+): boolean {
+  return data?.classVisibility !== "own";
+}
+
+/**
  * Crea un doc en `notifications` por cada admin con fcmToken.
  * Si se pasa `instructor`, respeta la visibilidad por clase: los admins con
  * classVisibility == 'own' solo reciben notificaciones de sus propias clases
  * (instructorName == instructor); el resto ('all' o sin campo) recibe todas.
+ * Con `ownersOnly`, los coaches quedan fuera aunque haya instructor.
  */
 async function notifyAdmins(opts: {
   title: string;
   body: string;
   data?: Record<string, string>;
   instructor?: string;
+  ownersOnly?: boolean;
 }): Promise<number> {
   const admins = await admin
     .firestore()
@@ -35,6 +50,8 @@ async function notifyAdmins(opts: {
   let created = 0;
   for (const doc of admins.docs) {
     const d = doc.data();
+
+    if (opts.ownersOnly && !receivesOwnerAlerts(d)) continue;
 
     if (opts.instructor) {
       const classVisibility = d.classVisibility ?? "all";
@@ -87,6 +104,7 @@ export const notifyAdminsOnUserCreated = onDocumentCreated(
 
     const name = user.name || user.email || "Nuevo alumno";
     const count = await notifyAdmins({
+      ownersOnly: true,
       title: "👤 Nuevo Usuario Registrado",
       body: `${name} se ha registrado en la aplicación`,
       data: {
@@ -143,6 +161,7 @@ export const notifyAdminsOnPaymentCreated = onDocumentCreated(
     const payment = snapshot.data();
     const typeText = payment.type === "enrollment" ? "Matrícula" : "Mensualidad";
     const count = await notifyAdmins({
+      ownersOnly: true,
       title: "💳 Nuevo Comprobante de Pago",
       body: `${payment.userName} subió comprobante de ${typeText} - Plan: ${payment.plan}`,
       data: {

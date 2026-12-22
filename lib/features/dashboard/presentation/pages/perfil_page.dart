@@ -12,6 +12,7 @@ import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/login_page.dart';
+import 'package:ayutthaya_camp/features/auth/presentation/widgets/session_home.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/growth_tiers.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/viewmodels/growth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/widgets/mi_camino_section.dart';
@@ -416,6 +417,9 @@ class _PerfilPageState extends State<PerfilPage> {
       onEditAddress: _editAddress,
       onChangePassword: _changePassword,
       onSave: _saveChanges,
+      onVolverAdmin: auth.canSwitchView
+          ? () => cambiarVista(context, comoAlumno: false)
+          : null,
       onLogout: _logout,
       onDeleteAccount: _requestAccountDeletion,
     );

@@ -26,6 +26,7 @@ class _Acciones {
   int salir = 0;
   int eliminar = 0;
   int refrescos = 0;
+  int panel = 0;
 }
 
 void main() {
@@ -58,6 +59,7 @@ void main() {
     String address = '',
     String? emailError,
     String? rankLabel = 'Nak Rian IV',
+    bool tambienAdmin = false,
   }) {
     return ChangeNotifierProvider.value(
       value: growth,
@@ -85,12 +87,26 @@ void main() {
           onEditAddress: () => acciones.direccion++,
           onChangePassword: () => acciones.password++,
           onSave: () => acciones.guardar++,
+          onVolverAdmin: tambienAdmin ? () => acciones.panel++ : null,
           onLogout: () => acciones.salir++,
           onDeleteAccount: () => acciones.eliminar++,
         ),
       ),
     );
   }
+
+  testWidgets('"Volver al panel admin" solo en cuentas con ambas vistas', (
+    tester,
+  ) async {
+    _telefono(tester);
+    await tester.pumpWidget(vista());
+    expect(find.text('Volver al panel admin'), findsNothing);
+
+    await tester.pumpWidget(vista(tambienAdmin: true));
+    await tester.tap(find.text('Volver al panel admin'));
+    expect(acciones.panel, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cargando: encabezado y spinner, sin contenido', (tester) async {
     _telefono(tester);

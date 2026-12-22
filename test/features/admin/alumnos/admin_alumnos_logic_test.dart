@@ -60,13 +60,14 @@ void main() {
       if (created != null) 'createdAt': Timestamp.fromDate(created),
     };
 
-    test('excluye admins y asume student cuando falta el rol', () {
+    test('excluye admins que no entrenan y asume student sin rol', () {
       final items = buildAlumnos([
         MapEntry('a', user('Ana')),
         MapEntry('b', user('Beto', role: 'admin')),
+        MapEntry('f', {...user('Felipe', role: 'admin'), 'alsoStudent': true}),
         MapEntry('c', user('Caro', role: 'student')),
       ]);
-      expect(items.map((e) => e.id), unorderedEquals(['a', 'c']));
+      expect(items.map((e) => e.id), unorderedEquals(['a', 'c', 'f']));
     });
 
     test('ordena por registro más reciente y deja sin fecha al final', () {

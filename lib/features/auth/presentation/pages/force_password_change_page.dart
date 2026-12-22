@@ -4,14 +4,12 @@ import 'package:provider/provider.dart';
 
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/utils/validators.dart';
-import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_main_nav_bar.dart';
-import 'package:ayutthaya_camp/features/dashboard/presentation/pages/main_nav_bar.dart';
 import '../viewmodels/auth_viewmodel.dart';
 import '../widgets/auth_logic.dart';
 import '../widgets/auth_password_requirements.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/session_guard.dart';
+import '../widgets/session_home.dart';
 import 'login_page.dart';
 
 /// Cambio de contraseña obligatorio al primer login.
@@ -66,11 +64,8 @@ class _ForcePasswordChangePageState extends State<ForcePasswordChangePage> {
         kind: AuthSnackKind.success,
       );
 
-      final Widget destination = authVM.isAdmin
-          ? const SessionGuard(child: AdminMainNavBar())
-          : const SessionGuard(child: MainNavBar());
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => destination),
+        MaterialPageRoute(builder: (_) => sessionHome(authVM)),
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {

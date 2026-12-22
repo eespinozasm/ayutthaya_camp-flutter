@@ -918,6 +918,7 @@ class _BotonAccion extends StatelessWidget {
 /// Alumnos de la clase con su marca de asistencia (se puede cambiar cuando se
 /// quiera), "Confirmar todos" y, si [onAgregar] no es null, "Agregar alumno".
 class AdminAlumnosLista extends StatelessWidget {
+  final String titulo;
   final List<Booking> bookings;
   final void Function(Booking booking, {required bool asistio}) onDecidir;
   final VoidCallback onConfirmarTodos;
@@ -925,6 +926,7 @@ class AdminAlumnosLista extends StatelessWidget {
 
   const AdminAlumnosLista({
     super.key,
+    this.titulo = 'Alumnos inscritos',
     required this.bookings,
     required this.onDecidir,
     required this.onConfirmarTodos,
@@ -939,7 +941,7 @@ class AdminAlumnosLista extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const DashLabel('Alumnos inscritos'),
+            DashLabel(titulo),
             Text(
               '${bookings.length}',
               style: dashDisplay(

@@ -6,12 +6,16 @@ import '../../../schedules/models/class_schedule.dart';
 import '../../../schedules/models/schedule_override.dart';
 import '../../../schedules/services/schedule_override_service.dart';
 import '../../../../core/services/chilean_holidays.dart';
+import '../../../../core/utils/student_accounts.dart';
+import '../../../class_photos/models/class_photo.dart';
+import '../../../class_photos/services/class_photo_service.dart';
 import '../widgets/admin_alumnos_logic.dart';
 
 class AdminClasesViewModel extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final ScheduleOverrideService _overrideService = ScheduleOverrideService();
+  final ClassPhotoService _photoService = ClassPhotoService();
 
   DateTime _selectedDate = DateTime.now();
   DateTime get selectedDate => _selectedDate;
@@ -326,7 +330,7 @@ class AdminClasesViewModel extends ChangeNotifier {
   Future<List<AlumnoItem>> getAlumnos() async {
     final snapshot = await _firestore
         .collection('users')
-        .where('role', isEqualTo: 'student')
+        .where(filtroCuentasDeAlumno())
         .get();
     return buildAlumnos(snapshot.docs.map((d) => MapEntry(d.id, d.data())))
       ..sort(
@@ -364,6 +368,28 @@ class AdminClasesViewModel extends ChangeNotifier {
           ).toMap(),
         );
   }
+
+  // ---------------------------------------------------------------------------
+  // Foto de la clase
+  // ---------------------------------------------------------------------------
+  Stream<ClassPhoto?> getClassPhoto(String scheduleId, DateTime date) =>
+      _photoService.watch(scheduleId, date);
+
+  Future<void> uploadClassPhoto(
+    ClassSchedule schedule,
+    DateTime date,
+    Uint8List bytes,
+    String contentType,
+  ) => _photoService.upload(
+    schedule: schedule,
+    date: date,
+    bytes: bytes,
+    contentType: contentType,
+    admin: _auth.currentUser!,
+  );
+
+  Future<void> removeClassPhoto(ClassPhoto photo) =>
+      _photoService.remove(photo);
 
   // ---------------------------------------------------------------------------
   // Confirmar como asistidos a todos los alumnos sin marcar. Los ya marcados

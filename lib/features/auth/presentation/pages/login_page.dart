@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-// 👇 importa las navbars
-import 'package:ayutthaya_camp/features/dashboard/presentation/pages/main_nav_bar.dart';
-import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_main_nav_bar.dart';
 import 'package:ayutthaya_camp/core/services/auth_email_service.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
@@ -14,7 +11,7 @@ import '../widgets/auth_logic.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_sheets.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/session_guard.dart';
+import '../widgets/session_home.dart';
 import 'force_password_change_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -88,9 +85,7 @@ class _LoginPageState extends State<LoginPage> {
       //    temporal deben cambiarla antes de entrar.
       final Widget destination = authVM.mustChangePassword
           ? const ForcePasswordChangePage()
-          : authVM.isAdmin
-          ? const SessionGuard(child: AdminMainNavBar())
-          : const SessionGuard(child: MainNavBar());
+          : sessionHome(authVM);
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => destination),

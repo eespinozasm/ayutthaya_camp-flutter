@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/viewmodels/admin_clases_viewmodel.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
+import 'package:ayutthaya_camp/features/class_photos/models/class_photo.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
 
 import 'admin_clases_agregar_sheet.dart';
 import 'admin_clases_dialogs.dart';
+import 'admin_clases_foto.dart';
 import 'admin_clases_logic.dart';
 import 'admin_clases_widgets.dart';
 
 /// Una clase del día: fila compacta (terminada / próxima / suspendida) o
 /// tarjeta grande (en curso o expandida). Concentra las reservas en vivo y
-/// las acciones: suspender, rehabilitar, marcar asistencia, confirmar a todos
-/// y agregar a un alumno.
+/// las acciones: suspender, rehabilitar, marcar asistencia, confirmar a todos,
+/// agregar a un alumno y subir la foto de la clase.
 class AdminClaseTile extends StatefulWidget {
   final ClassSchedule schedule;
   final AdminClasesViewModel viewModel;
@@ -37,11 +40,12 @@ class AdminClaseTile extends StatefulWidget {
 class _AdminClaseTileState extends State<AdminClaseTile> {
   bool _expanded = false;
   late Stream<List<Booking>> _bookings;
+  late Stream<ClassPhoto?> _foto;
 
   @override
   void initState() {
     super.initState();
-    _bookings = _abrirStream();
+    _abrirStreams();
   }
 
   @override
@@ -50,13 +54,17 @@ class _AdminClaseTileState extends State<AdminClaseTile> {
     if (old.schedule.id != widget.schedule.id ||
         old.viewModel != widget.viewModel ||
         !adminMismoDia(old.fecha, widget.fecha)) {
-      _bookings = _abrirStream();
+      _abrirStreams();
     }
   }
 
-  // Un solo stream por (horario, fecha): alternar la tarjeta no re-suscribe.
-  Stream<List<Booking>> _abrirStream() =>
-      widget.viewModel.getClassBookings(widget.schedule.id!);
+  // Un solo stream por (horario, fecha): alternar la tarjeta no re-suscribe
+  // las reservas. La foto solo se escucha con la lista abierta.
+  void _abrirStreams() {
+    final id = widget.schedule.id!;
+    _bookings = widget.viewModel.getClassBookings(id);
+    _foto = widget.viewModel.getClassPhoto(id, widget.fecha);
+  }
 
   String get _hora => adminHoraDisplay(widget.schedule.time);
 
@@ -164,6 +172,52 @@ class _AdminClaseTileState extends State<AdminClaseTile> {
 
   void _alternar() => setState(() => _expanded = !_expanded);
 
+  Widget _lista(List<Booking> bookings) {
+    // La foto y agregar alumnos solo tienen sentido si la clase ya se dicta.
+    final dictada =
+        widget.estado == AdminClaseEstado.enCurso ||
+        widget.estado == AdminClaseEstado.completada;
+
+    AdminAlumnosLista alumnos({bool conFoto = false}) => AdminAlumnosLista(
+      titulo: conFoto ? '¿Quién vino?' : 'Alumnos inscritos',
+      bookings: bookings,
+      onDecidir: (b, {required asistio}) => _decidir(b, asistio: asistio),
+      onConfirmarTodos: () => _confirmarTodos(bookings),
+      onAgregar: dictada ? () => _agregar(bookings) : null,
+    );
+    if (!dictada) return alumnos();
+
+    return StreamBuilder<ClassPhoto?>(
+      stream: _foto,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          debugPrint('❌ Error cargando la foto: ${snapshot.error}');
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (snapshot.connectionState != ConnectionState.waiting) ...[
+              AdminClaseFoto(
+                photo: snapshot.data,
+                pie: '${dashFechaLarga(widget.fecha)} · $_hora',
+                onSubir: (bytes, contentType) =>
+                    widget.viewModel.uploadClassPhoto(
+                      widget.schedule,
+                      widget.fecha,
+                      bytes,
+                      contentType,
+                    ),
+                onQuitar: widget.viewModel.removeClassPhoto,
+              ),
+              const SizedBox(height: 18),
+            ],
+            alumnos(conFoto: snapshot.data != null),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.schedule;
@@ -192,20 +246,7 @@ class _AdminClaseTileState extends State<AdminClaseTile> {
             onToggle: _alternar,
             onSuspender: _suspender,
             onRehabilitar: _rehabilitar,
-            lista: _expanded
-                ? AdminAlumnosLista(
-                    bookings: bookings,
-                    onDecidir: (b, {required asistio}) =>
-                        _decidir(b, asistio: asistio),
-                    onConfirmarTodos: () => _confirmarTodos(bookings),
-                    // Solo tiene sentido si la clase ya se está dictando.
-                    onAgregar:
-                        estado == AdminClaseEstado.enCurso ||
-                            estado == AdminClaseEstado.completada
-                        ? () => _agregar(bookings)
-                        : null,
-                  )
-                : null,
+            lista: _expanded ? _lista(bookings) : null,
           );
         } else {
           contenido = AdminClaseRow(

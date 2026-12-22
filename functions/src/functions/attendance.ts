@@ -4,7 +4,8 @@
  * Regla de negocio (igual que AttendanceWindow en la app): el alumno puede
  * confirmar hasta 20 minutos después de que TERMINA la clase. La primera
  * clase del día dura 60 minutos y las demás 90. Al terminar se le recuerda
- * por push; si no confirma, la reserva queda como no asistida.
+ * por push, y otra vez 10 minutos después; si no confirma, la reserva queda
+ * como no asistida.
  *
  * Se hace aquí y no en la app para que ocurra aunque el alumno no la abra.
  */
@@ -22,6 +23,9 @@ const FIRST_CLASS_MINUTES = 60;
 const CLASS_MINUTES = 90;
 const GRACE_MINUTES = 20;
 
+/** Segundo aviso: deja 10 minutos para reaccionar antes del cierre. */
+const LAST_CALL_MINUTES = 10;
+
 /** Días hacia atrás que se revisan, por si la función estuvo caída. */
 const LOOKBACK_DAYS = 2;
 
@@ -36,7 +40,7 @@ export interface ScheduleInfo {
 }
 
 export type Decision =
-  "none" | "prompt" | "noShow" | "attended" | "cancelled";
+  "none" | "prompt" | "lastCall" | "noShow" | "attended" | "cancelled";
 
 const partsFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ,
@@ -132,6 +136,7 @@ export function decide(
     status?: string;
     userConfirmedAttendance?: boolean;
     attendancePromptAt?: unknown;
+    attendanceLastCallAt?: unknown;
   },
   endMs: number,
   suspended: boolean,
@@ -145,6 +150,9 @@ export function decide(
   if (suspended) return "cancelled";
   if (booking.userConfirmedAttendance === true) return "attended";
   if (nowMs >= confirmDeadline(endMs)) return "noShow";
+  if (nowMs >= endMs + LAST_CALL_MINUTES * MINUTE) {
+    return booking.attendanceLastCallAt ? "none" : "lastCall";
+  }
   return booking.attendancePromptAt ? "none" : "prompt";
 }
 
@@ -176,11 +184,14 @@ const updateFor = (
     };
   case "prompt":
     return {attendancePromptAt: now};
+  case "lastCall":
+    return {attendanceLastCallAt: now};
   }
 };
 
 async function sendPrompt(
   db: admin.firestore.Firestore,
+  kind: "prompt" | "lastCall",
   bookingId: string,
   booking: admin.firestore.DocumentData,
   endMs: number,
@@ -188,15 +199,20 @@ async function sendPrompt(
   const user = await db.collection("users").doc(booking.userId).get();
   const tokens = collectTokens(user.data());
   if (tokens.length === 0) return;
+  const clase = `${booking.scheduleType} de las ${booking.scheduleTime}`;
+  const limite = chileTime(confirmDeadline(endMs));
   await db.collection("notifications").add({
     userId: booking.userId,
     fcmToken: tokens[0],
     tokens,
-    title: "¿Entrenaste hoy? 🥊",
-    body:
-      `Confirma tu clase de ${booking.scheduleType} de las ` +
-      `${booking.scheduleTime} antes de las ` +
-      `${chileTime(confirmDeadline(endMs))} para sumarla a Mi Camino.`,
+    title: kind === "prompt" ?
+      "¿Entrenaste hoy? 🥊" :
+      "Último aviso: confirma tu clase ⏳",
+    body: kind === "prompt" ?
+      `Confirma tu clase de ${clase} antes de las ${limite} para sumarla a ` +
+        "Mi Camino." :
+      `Si fuiste a ${clase}, confírmala antes de las ${limite} o quedará ` +
+        "como no asistida.",
     data: {type: "attendance_prompt", bookingId},
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
     sent: false,
@@ -257,7 +273,9 @@ export async function sweepAttendance(
       });
       if (decision === "none") continue;
       counts[decision] = (counts[decision] ?? 0) + 1;
-      if (decision === "prompt") await sendPrompt(db, doc.id, first, endMs);
+      if (decision === "prompt" || decision === "lastCall") {
+        await sendPrompt(db, decision, doc.id, first, endMs);
+      }
     } catch (e) {
       // Una reserva mal formada no debe frenar al resto.
       logger.error(`❌ Asistencia: reserva ${doc.id}`, e);

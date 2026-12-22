@@ -156,38 +156,22 @@ class BookingService {
 
       final docRef = _firestore.collection('bookings').doc(bookingId);
 
-      // Programar recordatorios de confirmación y notificar a admins
+      // Programar el recordatorio de la clase
       try {
         final notificationService = NotificationService();
 
-        // Recordatorio 30 minutos antes
         await notificationService.scheduleClassReminder(
           bookingId: docRef.id,
           userId: booking.userId,
           className: booking.scheduleType,
           classTime: booking.scheduleTime,
           classDate: booking.classDate,
-          minutesBefore: 30,
         );
 
-        // Recordatorio 15 minutos antes
-        await notificationService.scheduleClassReminder(
-          bookingId: docRef.id,
-          userId: booking.userId,
-          className: booking.scheduleType,
-          classTime: booking.scheduleTime,
-          classDate: booking.classDate,
-          minutesBefore: 15,
-        );
-
-        debugPrint('✅ Recordatorios programados para booking: ${docRef.id}');
-
-        // La notificación a los admins la genera la Cloud Function
-        // notifyAdminsOnBookingCreated (el cliente no puede leer `users`).
+        // Los avisos al terminar la clase y el de los admins los generan las
+        // Cloud Functions closeAttendance y notifyAdminsOnBookingCreated.
       } catch (e) {
-        debugPrint(
-          '⚠️ Error programando recordatorios o enviando notificaciones: $e',
-        );
+        debugPrint('⚠️ Error programando el recordatorio: $e');
         // No lanzar error, la reserva ya se creó
       }
 

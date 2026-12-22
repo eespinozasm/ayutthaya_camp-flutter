@@ -169,6 +169,20 @@ service cloud.firestore {
     }
 
     // ============================================
+    // CLASS_PHOTOS - Foto de cada clase
+    // La suben los admins. La ven ellos y quienes asistieron; `attendees` lo
+    // mantiene una Cloud Function a partir de las reservas.
+    // ============================================
+    match /class_photos/{photoId} {
+      allow read: if request.auth != null && (
+        request.auth.uid in resource.data.attendees ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+      allow write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ============================================
     // Cualquier otra colección: denegar por defecto
     // ============================================
     match /{document=**} {

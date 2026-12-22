@@ -100,6 +100,15 @@ export const sendImmediateNotification = onDocumentCreated(
 // ============================================================================
 // 2. Recordatorios programados: corre cada minuto
 // ============================================================================
+
+/**
+ * Antes de la clase hay un solo aviso, el de 15 minutos. Las versiones 1.0.3
+ * y anteriores de la app siguen agendando también uno de 30.
+ */
+export const isRetiredReminder = (reminder: {
+  data?: {minutesBefore?: unknown};
+}): boolean => Number(reminder.data?.minutesBefore) === 30;
+
 export const processScheduledNotifications = onSchedule(
   {
     schedule: "* * * * *",
@@ -128,6 +137,15 @@ export const processScheduledNotifications = onSchedule(
 
       for (const doc of snapshot.docs) {
         const reminder = doc.data();
+
+        if (isRetiredReminder(reminder)) {
+          await doc.ref.update({
+            sent: true,
+            sentAt: admin.firestore.FieldValue.serverTimestamp(),
+            response: "Omitido: aviso de 30 minutos retirado",
+          });
+          continue;
+        }
 
         const userDoc = await admin
           .firestore()

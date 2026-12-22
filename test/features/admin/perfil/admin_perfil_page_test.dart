@@ -37,7 +37,10 @@ class _FakeAuthViewModel extends Fake implements AuthViewModel {
   final User? user;
   int logouts = 0;
 
-  _FakeAuthViewModel(this.user);
+  @override
+  final bool canSwitchView;
+
+  _FakeAuthViewModel(this.user, {this.canSwitchView = false});
 
   @override
   User? get currentUser => user;
@@ -126,6 +129,23 @@ void main() {
     expect(find.text('Código QR del gimnasio'), findsOneWidget);
     expect(find.text('Crear administrador'), findsOneWidget);
     expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Ver como alumno'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"Ver como alumno" solo si la cuenta también es de alumno', (
+    tester,
+  ) async {
+    _telefono(tester);
+    await tester.pumpWidget(
+      _app(
+        _FakeAuthViewModel(
+          _FakeUser(displayName: 'Felipe Román', email: 'felipe@a.cl'),
+          canSwitchView: true,
+        ),
+      ),
+    );
+    expect(find.text('Ver como alumno'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -47,6 +47,13 @@ void main() {
         'fcmToken': 'tokAdmin',
         'email': 'a@t.com',
       });
+      // Coach: admin que también entrena
+      await fake.collection('users').doc('coach').set({
+        'role': 'admin',
+        'alsoStudent': true,
+        'fcmToken': 'tokCoach',
+        'email': 'c@t.com',
+      });
       service = AnnouncementService(firestore: fake);
     });
 
@@ -63,10 +70,10 @@ void main() {
         final notifs = await fake.collection('notifications').get();
         expect(
           notifs.docs.length,
-          3,
-        ); // s1, s2 y s4; ni s3 (sin token) ni admin
+          4,
+        ); // s1, s2, s4 y coach; ni s3 (sin token) ni el admin
         final userIds = notifs.docs.map((d) => d.data()['userId']).toSet();
-        expect(userIds, {'s1', 's2', 's4'});
+        expect(userIds, {'s1', 's2', 's4', 'coach'});
         expect(notifs.docs.first.data()['sent'], false);
       },
     );

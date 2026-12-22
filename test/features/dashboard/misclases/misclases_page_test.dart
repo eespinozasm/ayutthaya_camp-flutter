@@ -9,6 +9,8 @@ import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
 import 'package:ayutthaya_camp/features/bookings/viewmodels/booking_viewmodel.dart';
+import 'package:ayutthaya_camp/features/class_photos/models/class_photo.dart';
+import 'package:ayutthaya_camp/features/class_photos/presentation/class_photo_widgets.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/pages/mis_clases_page.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/misclases_widgets.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
@@ -88,6 +90,11 @@ class _FakeBookingViewModel extends Fake implements BookingViewModel {
 
   @override
   Stream<List<Booking>> getUserBookings(String userId) => reservas.stream;
+
+  final _Fuente<Map<String, ClassPhoto>> fotos = _Fuente();
+
+  @override
+  Stream<Map<String, ClassPhoto>> getClassPhotos(String userId) => fotos.stream;
 
   @override
   Future<bool> confirmAttendance(String bookingId) async {
@@ -586,10 +593,44 @@ void main() {
       expect(find.byType(MisClasesCard), findsNWidgets(3));
       expect(find.byType(MisClasesActionButton), findsNothing);
       expect(find.byType(DashButton), findsNothing);
-      // Más antiguas primero y por hora dentro del día.
+      // La más reciente primero.
       double y(String t) => tester.getTopLeft(find.text(t)).dy;
-      expect(y('07:00') < y('19:00'), isTrue);
-      expect(y('19:00') < y('20:30'), isTrue);
+      expect(y('07:00') > y('19:00'), isTrue);
+      expect(y('19:00') > y('20:30'), isTrue);
+    });
+
+    testWidgets('la foto aparece solo en la clase a la que asistió', (
+      tester,
+    ) async {
+      final e = await _abrir(
+        tester,
+        reservas: [
+          _reserva('a', dia: _ayer, status: BookingStatus.attended),
+          _reserva(
+            'b',
+            dia: _ayer,
+            hora: '08:00',
+            status: BookingStatus.noShow,
+          ),
+        ],
+      );
+      await _irA(tester, 'Completadas');
+      expect(find.byType(ClassPhotoFrame), findsNothing);
+
+      e.bookings.fotos.add({
+        for (final id in ['s19:00_2026-12-20', 's08:00_2026-12-20'])
+          id: ClassPhoto(id: id, url: 'https://x/$id.jpg'),
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(ClassPhotoFrame), findsOneWidget);
+      expect(find.text('Domingo 20 de diciembre · 19:00'), findsOneWidget);
+      expect(find.text('COMPARTIR'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Un fallo al cargar las fotos no afecta a las clases.
+      e.bookings.fotos.addError(Exception('permission-denied'));
+      await tester.pumpAndSettle();
+      expect(find.text('19:00'), findsOneWidget);
     });
 
     testWidgets('Canceladas: solo las canceladas, con chip gris', (

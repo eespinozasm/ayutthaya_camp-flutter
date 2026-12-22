@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/utils/student_accounts.dart';
+
 /// Lógica pura de la pantalla Gestión de Alumnos (admin): clasificación por
 /// estado, búsqueda y conteos. Sin Flutter ni Firestore real, para poder
 /// testearla en aislamiento.
@@ -100,16 +102,15 @@ String alumnoNameOf(Map<String, dynamic> data) {
   return email.contains('@') ? email.split('@')[0] : 'Sin nombre';
 }
 
-/// Convierte los documentos de `users` en alumnos: excluye admins y ordena
-/// por registro más reciente primero (los registros nuevos quedan arriba;
+/// Convierte los documentos de `users` en alumnos: excluye a los admins que no
+/// entrenan y ordena por registro más reciente primero (los registros nuevos quedan arriba;
 /// sin fecha, al final).
 List<AlumnoItem> buildAlumnos(
   Iterable<MapEntry<String, Map<String, dynamic>>> docs,
 ) {
   final items = <AlumnoItem>[];
   for (final doc in docs) {
-    final role = doc.value['role'] ?? 'student';
-    if (role == 'admin') continue;
+    if (!esCuentaDeAlumno(doc.value)) continue;
     items.add(AlumnoItem.fromData(doc.key, doc.value));
   }
   items.sort((a, b) {

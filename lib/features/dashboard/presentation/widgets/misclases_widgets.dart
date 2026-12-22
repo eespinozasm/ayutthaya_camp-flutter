@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
 import '../../../bookings/models/booking.dart';
+import '../../../class_photos/models/class_photo.dart';
+import '../../../class_photos/presentation/class_photo_widgets.dart';
 import '../../domain/dashboard_logic.dart' show horaCorta;
 import 'agendar_logic.dart' show iniciales;
 import 'misclases_logic.dart';
@@ -299,6 +301,9 @@ class MisClasesCard extends StatelessWidget {
   final VoidCallback? onConfirm;
   final VoidCallback? onCancel;
 
+  /// Foto de la clase, si asistió y la subieron.
+  final ClassPhoto? foto;
+
   const MisClasesCard({
     super.key,
     required this.booking,
@@ -308,6 +313,7 @@ class MisClasesCard extends StatelessWidget {
     this.confirmando = false,
     this.onConfirm,
     this.onCancel,
+    this.foto,
   });
 
   @override
@@ -384,6 +390,24 @@ class MisClasesCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (foto != null) ...[
+                    const SizedBox(height: 12),
+                    ClassPhotoFrame(
+                      photo: foto!,
+                      aspectRatio: 1.78,
+                      pie:
+                          '${dashFechaLarga(booking.classDate)} · '
+                          '${horaCorta(booking.scheduleTime)}',
+                    ),
+                    const SizedBox(height: 10),
+                    ClassPhotoShareButton(
+                      photo: foto!,
+                      label: 'Compartir',
+                      kind: DashButtonKind.secondary,
+                      height: 40,
+                      fontSize: 15,
+                    ),
+                  ],
                   if (conAcciones) ...[
                     const SizedBox(height: 11),
                     if (conConfirmar)

@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import '../../class_photos/models/class_photo.dart';
+import '../../class_photos/services/class_photo_service.dart';
 import '../models/booking.dart';
 import '../services/booking_service.dart';
 
@@ -39,6 +41,10 @@ class BookingViewModel extends ChangeNotifier {
   Stream<List<Booking>> getUserBookings(String userId) {
     return _bookingService.getUserBookings(userId);
   }
+
+  /// Fotos de las clases a las que asistió el usuario, por id de la foto
+  Stream<Map<String, ClassPhoto>> getClassPhotos(String userId) =>
+      ClassPhotoService().watchAttended(userId);
 
   /// Obtener reservas futuras de un usuario
   Stream<List<Booking>> getUserUpcomingBookings(String userId) {

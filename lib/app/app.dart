@@ -5,13 +5,12 @@ import 'package:provider/provider.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/force_password_change_page.dart';
-import '../features/auth/presentation/widgets/session_guard.dart';
+import '../features/auth/presentation/widgets/session_home.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/beta_signup_page.dart';
 import '../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../features/dashboard/presentation/pages/main_nav_bar.dart';
-import '../features/admin/presentation/pages/admin_main_nav_bar.dart';
 import '../features/dashboard/presentation/viewmodels/dashboard_viewmodel.dart';
 import '../features/payments/viewmodels/payment_viewmodel.dart';
 import '../features/plans/viewmodels/plan_viewmodel.dart';
@@ -134,7 +133,7 @@ class _SplashDecider extends StatelessWidget {
         }
 
         // ✅ IMPORTANTE:
-        // Si está logeado → verifica rol
+        // Si está logeado → verifica rol (ver sessionHome)
         // - Admin → AdminMainNavBar
         // - Student → MainNavBar
         // Si NO está logeado → LoginPage
@@ -147,9 +146,7 @@ class _SplashDecider extends StatelessWidget {
           return const ForcePasswordChangePage();
         }
 
-        return vm.isAdmin
-            ? const SessionGuard(child: AdminMainNavBar())
-            : const SessionGuard(child: MainNavBar());
+        return sessionHome(vm);
       },
     );
   }

@@ -11,6 +11,7 @@ import 'package:ayutthaya_camp/features/admin/presentation/viewmodels/admin_clas
 import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_alumnos_logic.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_clases_widgets.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
+import 'package:ayutthaya_camp/features/class_photos/models/class_photo.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
 
 /// ViewModel de prueba: no toca Firebase. Registra las llamadas que haría
@@ -64,6 +65,17 @@ class FakeAdminClasesViewModel extends ChangeNotifier
   @override
   Stream<List<Booking>> getClassBookings(String scheduleId) =>
       Stream.value(bookings[scheduleId] ?? const []);
+
+  Map<String, ClassPhoto> fotos = {};
+
+  @override
+  Stream<ClassPhoto?> getClassPhoto(String scheduleId, DateTime date) =>
+      Stream.multi((c) => c.add(fotos[ClassPhoto.idFor(scheduleId, date)]));
+
+  @override
+  Future<void> removeClassPhoto(ClassPhoto photo) async {
+    llamadas.add('removePhoto:${photo.id}');
+  }
 
   @override
   Stream<Set<String>> getDisabledScheduleIds() => Stream.value(disabled);
@@ -223,7 +235,7 @@ Future<void> _montar(
 }) async {
   // 375 pt de ancho (referencia del diseño) y alto de sobra para que la
   // lista expandida quepa sin scroll.
-  tester.view.physicalSize = const Size(1125, 4800);
+  tester.view.physicalSize = const Size(1125, 9000);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
 
@@ -545,6 +557,63 @@ void main() {
         expect(find.text('ALUMNOS INSCRITOS'), findsOneWidget);
         expect(find.text('Agregar alumno'), findsNothing);
       });
+    });
+
+    testWidgets('foto: se pide en las dictadas y no en las próximas', (
+      tester,
+    ) async {
+      final vm = _vmDelMockup();
+      vm.schedules = [...vm.schedules, _horario('s2200', '22:00')];
+      await _montar(tester, vm);
+      expect(find.text('SUBE LA FOTO DE LA CLASE'), findsNothing);
+
+      await tester.tap(find.text('22:00'));
+      await tester.pumpAndSettle();
+      expect(find.text('ALUMNOS INSCRITOS'), findsOneWidget);
+      expect(find.text('SUBE LA FOTO DE LA CLASE'), findsNothing);
+
+      await tester.tap(find.text('07:00'));
+      await tester.pumpAndSettle();
+      expect(find.text('SUBE LA FOTO DE LA CLASE'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('con foto: queda sobre la lista y se puede quitar', (
+      tester,
+    ) async {
+      final vm = _vmDelMockup();
+      vm.fotos = {
+        's2000_2026-12-21': const ClassPhoto(
+          id: 's2000_2026-12-21',
+          url: 'https://x/foto.jpg',
+          uploadedByName: 'Felipe Román',
+        ),
+      };
+      await _montar(tester, vm);
+      await tester.tap(find.text('PASAR LISTA'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿QUIÉN VINO?'), findsOneWidget);
+      expect(find.text('Lunes 21 de diciembre · 20:00'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('COMPARTIR FOTO')).dy,
+        lessThan(tester.getTopLeft(find.text('¿QUIÉN VINO?')).dy),
+      );
+
+      await tester.tap(find.byTooltip('Cambiar o quitar la foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QUITAR FOTO'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SÍ, QUITAR'));
+      await tester.pumpAndSettle();
+      expect(vm.llamadas, contains('removePhoto:s2000_2026-12-21'));
+
+      // Ocultar y volver a abrir la lista la sigue mostrando.
+      await tester.tap(find.text('OCULTAR LISTA'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PASAR LISTA'));
+      await tester.pumpAndSettle();
+      expect(find.text('COMPARTIR FOTO'), findsOneWidget);
     });
 
     testWidgets('error al marcar asistencia muestra snackbar', (tester) async {

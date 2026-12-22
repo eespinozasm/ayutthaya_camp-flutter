@@ -10,6 +10,7 @@ import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../auth/presentation/widgets/membership_guard.dart';
 import '../../../bookings/models/booking.dart';
 import '../../../bookings/viewmodels/booking_viewmodel.dart';
+import '../../../class_photos/models/class_photo.dart';
 import '../../../schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../widgets/misclases_logic.dart';
 import '../widgets/misclases_sheet_body.dart';
@@ -39,6 +40,7 @@ class _MisClasesPageState extends State<MisClasesPage> {
   // pestañas. Se crea una vez por usuario para que reconstruir la pantalla no
   // la vuelva a suscribir (y no parpadee el spinner).
   Stream<List<Booking>>? _bookingsStream;
+  Stream<Map<String, ClassPhoto>>? _fotosStream;
   String? _bookingsUid;
 
   // Reservas cuya confirmación de asistencia está en curso.
@@ -87,7 +89,9 @@ class _MisClasesPageState extends State<MisClasesPage> {
   Stream<List<Booking>> _streamFor(String uid) {
     if (_bookingsStream == null || _bookingsUid != uid) {
       _bookingsUid = uid;
-      _bookingsStream = context.read<BookingViewModel>().getUserBookings(uid);
+      final vm = context.read<BookingViewModel>();
+      _bookingsStream = vm.getUserBookings(uid);
+      _fotosStream = vm.getClassPhotos(uid);
     }
     return _bookingsStream!;
   }
@@ -279,7 +283,21 @@ class _MisClasesPageState extends State<MisClasesPage> {
                         onChanged: (i) =>
                             setState(() => _tab = MisClasesTab.values[i]),
                       ),
-                      Expanded(child: _buildCuerpo(snapshot, now)),
+                      Expanded(
+                        child: StreamBuilder<Map<String, ClassPhoto>>(
+                          stream: _fotosStream,
+                          builder: (context, fotos) {
+                            if (fotos.hasError) {
+                              debugPrint('❌ Fotos de clase: ${fotos.error}');
+                            }
+                            return _buildCuerpo(
+                              snapshot,
+                              now,
+                              fotos.data ?? const {},
+                            );
+                          },
+                        ),
+                      ),
                     ],
                   );
                 },
@@ -291,7 +309,11 @@ class _MisClasesPageState extends State<MisClasesPage> {
     );
   }
 
-  Widget _buildCuerpo(AsyncSnapshot<List<Booking>> snapshot, DateTime now) {
+  Widget _buildCuerpo(
+    AsyncSnapshot<List<Booking>> snapshot,
+    DateTime now,
+    Map<String, ClassPhoto> fotos,
+  ) {
     if (snapshot.hasError) {
       // Log detallado del error: en pantalla solo va un mensaje amable.
       debugPrint('❌ ERROR EN MIS_CLASES_PAGE - StreamBuilder (Bookings):');
@@ -325,12 +347,16 @@ class _MisClasesPageState extends State<MisClasesPage> {
       itemBuilder: (context, index) {
         final item = items[index];
         if (item is String) return MisClasesGroupLabel(item);
-        return _buildCard(item as Booking, now);
+        return _buildCard(item as Booking, now, fotos);
       },
     );
   }
 
-  Widget _buildCard(Booking booking, DateTime now) {
+  Widget _buildCard(
+    Booking booking,
+    DateTime now,
+    Map<String, ClassPhoto> fotos,
+  ) {
     final horariosDia =
         _horariosPorDia[ChileanHolidays.effectiveDayOfWeek(
           booking.classDate,
@@ -355,6 +381,9 @@ class _MisClasesPageState extends State<MisClasesPage> {
       confirmando: id != null && _confirmando.contains(id),
       onConfirm: () => _confirmarAsistencia(booking),
       onCancel: () => _cancelClass(booking),
+      foto: booking.status == BookingStatus.attended
+          ? fotos[ClassPhoto.idFor(booking.scheduleId, booking.classDate)]
+          : null,
     );
   }
 }

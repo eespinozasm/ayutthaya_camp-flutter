@@ -88,6 +88,30 @@ void main() {
       expect(ids, ['a', 'b', 'c']);
     });
 
+    test('el historial va de la más reciente a la más antigua', () {
+      final lista = [
+        for (final status in [BookingStatus.attended, BookingStatus.cancelled])
+          for (final (dia, hora) in [
+            (_ayer, '07:00'),
+            (_ayer, '20:30'),
+            (_hoy, '07:00'),
+          ])
+            _reserva(
+              dia: dia,
+              hora: hora,
+              status: status,
+              id: '${dia.day} $hora',
+            ),
+      ];
+      for (final tab in [MisClasesTab.completadas, MisClasesTab.canceladas]) {
+        expect(reservasDeTab(lista, tab, _now).map((b) => b.id), [
+          '${_hoy.day} 07:00',
+          '${_ayer.day} 20:30',
+          '${_ayer.day} 07:00',
+        ]);
+      }
+    });
+
     test('subtituloProximas distingue singular y plural', () {
       expect(subtituloProximas(2), '2 próximas');
       expect(subtituloProximas(1), '1 próxima');

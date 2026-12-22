@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/fcm_tokens.dart';
+import '../../../core/utils/student_accounts.dart';
 import '../models/announcement.dart';
 
 /// Publica anuncios y genera las push a todos los alumnos reutilizando la
@@ -31,7 +32,7 @@ class AnnouncementService {
     try {
       final students = await _firestore
           .collection('users')
-          .where('role', isEqualTo: 'student')
+          .where(filtroCuentasDeAlumno())
           .get();
 
       final emoji = _typeEmoji[announcement.type] ?? '📢';

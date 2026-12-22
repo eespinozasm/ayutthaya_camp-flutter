@@ -36,6 +36,10 @@ dependencies:
   mobile_scanner: ^7.2.0
   permission_handler: ^11.3.1
   shared_preferences: ^2.5.5
+  # La 12 exige AGP 8.12.1, Gradle 8.13 y Kotlin 2.2 (android/ está en 8.9.1).
+  share_plus: ^11.1.0
+  # Desde la 2.3 agrega la librería nativa de jni (alineación a 16 KB en Play).
+  path_provider_android: ">=2.2.0 <2.3.0"
 
 dev_dependencies:
   flutter_test:

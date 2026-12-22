@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import 'package:ayutthaya_camp/features/announcements/presentation/pages/admin_announcements_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
+import 'package:ayutthaya_camp/features/auth/presentation/widgets/session_home.dart';
 
 import '../widgets/admin_perfil_widgets.dart';
 import 'admin_create_admin_page.dart';
@@ -31,6 +32,9 @@ class AdminPerfilPage extends StatelessWidget {
         onAnuncios: () => _abrir(context, const AdminAnnouncementsPage()),
         onCodigoQr: () => _abrir(context, const AdminQRCodesPage()),
         onCrearAdmin: () => _abrir(context, const AdminCreateAdminPage()),
+        onVerComoAlumno: authVM.canSwitchView
+            ? () => cambiarVista(context, comoAlumno: true)
+            : null,
         onLogout: () async {
           await authVM.logout();
           if (context.mounted) {

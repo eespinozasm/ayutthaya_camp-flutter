@@ -48,15 +48,19 @@ DateTime _inicio(Booking b) {
   }
 }
 
-/// Reservas de la pestaña, de la más antigua a la más reciente (dentro de un
-/// mismo día, por hora).
+/// Reservas de la pestaña. Las próximas van en orden cronológico; el historial
+/// (completadas y canceladas), de la más reciente a la más antigua.
 List<Booking> reservasDeTab(
   List<Booking> todas,
   MisClasesTab tab,
   DateTime now,
 ) {
   final filtradas = todas.where((b) => perteneceATab(b, tab, now)).toList();
-  filtradas.sort((a, b) => _inicio(a).compareTo(_inicio(b)));
+  filtradas.sort(
+    (a, b) => tab == MisClasesTab.proximas
+        ? _inicio(a).compareTo(_inicio(b))
+        : _inicio(b).compareTo(_inicio(a)),
+  );
   return filtradas;
 }
 

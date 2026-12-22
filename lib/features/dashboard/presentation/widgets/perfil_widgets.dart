@@ -686,6 +686,9 @@ class PerfilView extends StatelessWidget {
   final VoidCallback onEditAddress;
   final VoidCallback onChangePassword;
   final VoidCallback onSave;
+
+  /// Null si la cuenta es solo de alumno.
+  final VoidCallback? onVolverAdmin;
   final VoidCallback onLogout;
   final VoidCallback onDeleteAccount;
 
@@ -713,6 +716,7 @@ class PerfilView extends StatelessWidget {
     required this.onEditAddress,
     required this.onChangePassword,
     required this.onSave,
+    this.onVolverAdmin,
     required this.onLogout,
     required this.onDeleteAccount,
   });
@@ -758,6 +762,16 @@ class PerfilView extends StatelessWidget {
                                   rankLabel: rankLabel,
                                   rankColor: rankColor,
                                 ),
+                                if (onVolverAdmin != null) ...[
+                                  const SizedBox(height: 12),
+                                  PerfilActionRow(
+                                    icon: Icons.swap_horiz_rounded,
+                                    color: DashColors.orange,
+                                    title: 'Volver al panel admin',
+                                    subtitle: 'Clases, alumnos y asistencia',
+                                    onTap: onVolverAdmin!,
+                                  ),
+                                ],
                                 const SizedBox(height: 16),
                                 miCamino,
                                 const DashSectionHeader(

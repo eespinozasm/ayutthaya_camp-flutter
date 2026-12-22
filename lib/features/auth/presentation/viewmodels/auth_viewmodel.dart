@@ -1,14 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/config/app_constants.dart';
 import '../../../../core/error/error_handler.dart';
 import '../../../../core/services/auth_email_service.dart';
 import '../../../../core/services/notification_service.dart';
 
 class AuthViewModel extends ChangeNotifier {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
 
   // Estado de carga/errores
   bool _loading = false;
@@ -24,6 +25,10 @@ class AuthViewModel extends ChangeNotifier {
   // 'own' solo las clases donde figura como instructor (instructorName).
   String _classVisibility = 'all';
   String? _instructorName;
+  // Admin que también entrena: puede alternar entre el panel y la app de
+  // alumno. La vista elegida se recuerda en el teléfono.
+  bool _alsoStudent = false;
+  bool _studentView = false;
   String _membershipStatus = 'none'; // none, pending, active, expired, frozen
   bool _mustChangePassword = false; // Cuenta creada con contraseña temporal
   DateTime? _expirationDate;
@@ -39,6 +44,12 @@ class AuthViewModel extends ChangeNotifier {
   /// Admin restringido: solo ve las clases donde es instructor.
   bool get seesOnlyOwnClasses =>
       isAdmin && _classVisibility == 'own' && _instructorName != null;
+
+  /// Tiene el panel admin y la app de alumno.
+  bool get canSwitchView => isAdmin && _alsoStudent;
+
+  /// ¿Qué abre la sesión: el panel admin o la app de alumno?
+  bool get showsAdminPanel => isAdmin && !(_alsoStudent && _studentView);
   bool get mustChangePassword => _mustChangePassword;
   String get membershipStatus => _membershipStatus;
   DateTime? get expirationDate => _expirationDate;
@@ -53,7 +64,9 @@ class AuthViewModel extends ChangeNotifier {
   /// Verificar si la membresía expiró
   bool get isMembershipExpired => _membershipStatus == 'expired';
 
-  AuthViewModel() {
+  AuthViewModel({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance {
     // Escuchar cambios de autenticación
     _auth.authStateChanges().listen((User? user) async {
       _user = user;
@@ -64,6 +77,8 @@ class AuthViewModel extends ChangeNotifier {
         _userRole = 'student';
         _classVisibility = 'all';
         _instructorName = null;
+        _alsoStudent = false;
+        _studentView = false;
         _membershipStatus = 'none';
         _expirationDate = null;
       }
@@ -83,6 +98,8 @@ class AuthViewModel extends ChangeNotifier {
         _userRole = data['role'] ?? 'student';
         _classVisibility = data['classVisibility'] ?? 'all';
         _instructorName = data['instructorName'];
+        _alsoStudent = data['alsoStudent'] == true;
+        _studentView = canSwitchView && await _loadStudentView(userId);
         _membershipStatus = data['membershipStatus'] ?? 'none';
         _mustChangePassword = data['mustChangePassword'] == true;
 
@@ -137,6 +154,23 @@ class AuthViewModel extends ChangeNotifier {
       _userRole = 'student';
       _membershipStatus = 'none';
     }
+  }
+
+  static String _studentViewKey(String uid) => 'vista_alumno_$uid';
+
+  Future<bool> _loadStudentView(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_studentViewKey(uid)) ?? false;
+  }
+
+  /// Elige qué ve una cuenta con ambas vistas. No notifica: quien la cambia
+  /// navega enseguida a la nueva pantalla inicial.
+  Future<void> setStudentView(bool value) async {
+    final uid = _user?.uid;
+    if (uid == null || !canSwitchView) return;
+    _studentView = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_studentViewKey(uid), value);
   }
 
   /// Actualizar estado de membresía localmente (para refrescar después de un pago)

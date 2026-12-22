@@ -60,7 +60,7 @@ test("la primera clase dura 60 minutos y las demás 90", () => {
   assert.equal(chileTime(classEnd("s1900", "19:00", LUNES, schedules)), "20:30");
 });
 
-test("decide: recordatorio al terminar y cierre a los 20 minutos", () => {
+test("decide: aviso al terminar, otro a los 10 y cierre a los 20", () => {
   const end = classEnd("s1900", "19:00", LUNES, schedules);
   const at = (min: number, extra = {}) =>
     decide({status: "confirmed", ...extra}, end, false, end + min * MINUTE);
@@ -68,7 +68,12 @@ test("decide: recordatorio al terminar y cierre a los 20 minutos", () => {
   assert.equal(at(-1), "none");
   assert.equal(at(0), "prompt");
   assert.equal(at(5, {attendancePromptAt: "ya"}), "none");
-  assert.equal(at(19, {attendancePromptAt: "ya"}), "none");
+  assert.equal(at(10, {attendancePromptAt: "ya"}), "lastCall");
+  // Si el primer aviso no alcanzó a salir, no llegan los dos juntos.
+  assert.equal(at(12), "lastCall");
+  assert.equal(at(15, {attendanceLastCallAt: "ya"}), "none");
+  assert.equal(at(19, {attendanceLastCallAt: "ya"}), "none");
+  assert.equal(at(12, {userConfirmedAttendance: true}), "attended");
   assert.equal(at(20, {attendancePromptAt: "ya"}), "noShow");
   assert.equal(at(20), "noShow");
 });
@@ -158,11 +163,21 @@ test("barrido completo", {
     assert.equal((await db.collection("notifications").get()).size, 1);
   });
 
+  await t.test("un único último aviso a los 10 minutos", async () => {
+    await sweepAttendance(db, chileInstant(LUNES, "20:40"));
+    await sweepAttendance(db, chileInstant(LUNES, "20:45"));
+    const avisos = (await db.collection("notifications").get()).docs
+      .map((d) => d.data()).filter((d) => /^Último/.test(d.title));
+    assert.equal(avisos.length, 1);
+    assert.equal(avisos[0].userId, "con");
+    assert.match(avisos[0].body, /19:00, confírmala antes de las 20:50/);
+  });
+
   await t.test("si confirma se respeta; si no, cierra a las 20:50", async () => {
     await db.collection("bookings").doc("tarde1").update({status: "attended"});
     await sweepAttendance(db, chileInstant(LUNES, "20:50"));
     assert.equal(await status("tarde1"), "attended");
     assert.equal(await status("tarde2"), "noShow");
-    assert.equal((await db.collection("notifications").get()).size, 1);
+    assert.equal((await db.collection("notifications").get()).size, 2);
   });
 });

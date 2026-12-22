@@ -15,6 +15,9 @@ class AdminPerfilView extends StatelessWidget {
   final VoidCallback onCodigoQr;
   final VoidCallback onCrearAdmin;
 
+  /// Null si la cuenta es solo de admin.
+  final VoidCallback? onVerComoAlumno;
+
   /// Se invoca solo cuando el admin confirma en la hoja "Cerrar sesión".
   final Future<void> Function() onLogout;
 
@@ -25,6 +28,7 @@ class AdminPerfilView extends StatelessWidget {
     required this.onAnuncios,
     required this.onCodigoQr,
     required this.onCrearAdmin,
+    this.onVerComoAlumno,
     required this.onLogout,
   });
 
@@ -57,6 +61,14 @@ class AdminPerfilView extends StatelessWidget {
                       email: email ?? '',
                     ),
                     const SizedBox(height: 24),
+                    if (onVerComoAlumno != null)
+                      _AccessRow(
+                        icon: Icons.swap_horiz_rounded,
+                        color: DashColors.green,
+                        title: 'Ver como alumno',
+                        subtitle: 'Tus reservas, tus clases y Mi Camino',
+                        onTap: onVerComoAlumno!,
+                      ),
                     _AccessRow(
                       icon: Icons.campaign_outlined,
                       color: DashColors.orange,

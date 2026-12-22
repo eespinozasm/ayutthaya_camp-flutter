@@ -56,6 +56,14 @@ export {
 export {closeAttendance} from "./functions/attendance";
 
 // ============================================================================
+// FOTO DE LA CLASE (quiénes pueden verla)
+// ============================================================================
+export {
+  onClassPhotoWritten,
+  onBookingAttendanceChanged,
+} from "./functions/classPhotos";
+
+// ============================================================================
 // NOTIFICACIONES A ADMINS (server-side: las reglas impiden que un alumno
 // lea `users`, por eso el fan-out no puede hacerse desde el cliente)
 // ============================================================================

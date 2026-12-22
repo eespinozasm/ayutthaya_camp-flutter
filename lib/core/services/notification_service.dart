@@ -321,14 +321,17 @@ class NotificationService {
     }
   }
 
-  /// Programar recordatorio de clase (30 o 15 minutos antes)
+  /// El único aviso antes de la clase coincide con el momento en que se abre
+  /// la confirmación de asistencia (ver AttendanceWindow).
+  static const classReminderLead = Duration(minutes: 15);
+
+  /// Programar el recordatorio de una clase
   Future<void> scheduleClassReminder({
     required String bookingId,
     required String userId,
     required String className,
     required String classTime,
     required DateTime classDate,
-    required int minutesBefore, // 30 o 15
   }) async {
     try {
       final timeParts = classTime.split(':');
@@ -340,31 +343,25 @@ class NotificationService {
         int.parse(timeParts[1]),
       );
 
-      final reminderTime = classDateTime.subtract(
-        Duration(minutes: minutesBefore),
-      );
+      final reminderTime = classDateTime.subtract(classReminderLead);
+      // Quien reserva sobre la hora ya sabe que la clase está por empezar.
+      if (reminderTime.isBefore(DateTime.now())) return;
 
-      // A los 15 minutos se pide confirmar asistencia; antes es solo aviso
-      final isConfirmAsk = minutesBefore <= 15;
-      final title = isConfirmAsk
-          ? '¿Nos confirmas tu asistencia?'
-          : '🥊 Tu clase se acerca';
-      final body = isConfirmAsk
-          ? 'Tu clase de $className comienza en $minutesBefore minutos. '
-                'Entra a la app y cuéntanos si asistirás.'
-          : 'Tienes clase de $className a las $classTime. ¡Te esperamos!';
+      final minutos = classReminderLead.inMinutes;
 
       // Crear documento de recordatorio programado.
       // OJO: los valores de 'data' deben ser strings (requisito de FCM).
       await _firestore.collection('scheduled_notifications').add({
         'bookingId': bookingId,
         'userId': userId,
-        'title': title,
-        'body': body,
+        'title': 'Tu clase empieza en $minutos minutos 🥊',
+        'body':
+            '$className a las $classTime. Cuando llegues, confirma tu '
+            'asistencia en la app o escanea el QR.',
         'data': {
           'type': 'class_reminder',
           'bookingId': bookingId,
-          'minutesBefore': '$minutesBefore',
+          'minutesBefore': '$minutos',
         },
         'scheduledFor': Timestamp.fromDate(reminderTime),
         'sent': false,
@@ -372,7 +369,7 @@ class NotificationService {
       });
 
       debugPrint(
-        '⏰ Recordatorio programado para $minutesBefore min antes: $reminderTime',
+        '⏰ Recordatorio programado para $minutos min antes: $reminderTime',
       );
     } catch (e) {
       debugPrint('❌ Error programando recordatorio: $e');

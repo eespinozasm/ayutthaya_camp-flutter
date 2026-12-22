@@ -134,10 +134,7 @@ class AdminClaseConteo {
   /// Alumnos con asistencia validada.
   final int asistieron;
 
-  /// Confirmaciones por app esperando aprobación del admin.
-  final int porAprobar;
-
-  /// Reservas vivas (confirmadas, por aprobar o asistidas).
+  /// Reservas vivas (confirmadas o asistidas).
   final int inscritos;
 
   /// Todas las reservas del horario en la fecha (incluye canceladas).
@@ -148,7 +145,6 @@ class AdminClaseConteo {
 
   const AdminClaseConteo({
     required this.asistieron,
-    required this.porAprobar,
     required this.inscritos,
     required this.totalReservas,
     required this.cupo,
@@ -166,18 +162,18 @@ AdminClaseConteo adminContarReservas(
   required int cupo,
 }) {
   var asistieron = 0;
-  var porAprobar = 0;
   var inscritos = 0;
   var total = 0;
   for (final b in bookings) {
     total++;
-    if (b.status == BookingStatus.attended) asistieron++;
-    if (b.status == BookingStatus.pendingApproval) porAprobar++;
+    if (b.status == BookingStatus.attended ||
+        b.status == BookingStatus.pendingApproval) {
+      asistieron++;
+    }
     if (adminReservaActiva(b.status)) inscritos++;
   }
   return AdminClaseConteo(
     asistieron: asistieron,
-    porAprobar: porAprobar,
     inscritos: inscritos,
     totalReservas: total,
     cupo: cupo,
@@ -242,132 +238,64 @@ class AdminAlumnoEstado {
   /// Color de acento de la fila (null = neutra).
   final Color? acento;
 
-  /// Icono de estado de la fila.
-  final IconData icono;
-  final Color colorIcono;
-
-  /// Texto bajo el nombre (null = ninguno).
-  final String? detalle;
+  /// Texto bajo el nombre.
+  final String detalle;
   final Color colorDetalle;
 
-  /// La decisión de asistencia es definitiva: una vez asistió, faltó, fue
-  /// rechazado o canceló, no hay acciones.
-  final bool decidido;
+  /// Marca vigente: true asistió, false no asistió, null sin marcar.
+  final bool? asistio;
 
   const AdminAlumnoEstado({
     this.acento,
-    required this.icono,
-    required this.colorIcono,
-    this.detalle,
-    this.colorDetalle = Colors.white70,
-    required this.decidido,
+    required this.detalle,
+    required this.colorDetalle,
+    this.asistio,
   });
 }
+
+/// "Asistió" y cómo se registró, para que el Kru distinga lo verificado.
+String _detalleAsistio(Booking b) => switch (b.attendedVia) {
+  AttendedVia.app => 'Asistió · confirmó en la app',
+  AttendedVia.qr => 'Asistió · escaneó el QR',
+  AttendedVia.admin => 'Asistió · marcado por el Kru',
+  _ => 'Asistió',
+};
 
 AdminAlumnoEstado adminEstadoDeReserva(Booking b) {
   switch (b.status) {
     case BookingStatus.attended:
-      return const AdminAlumnoEstado(
-        acento: DashColors.green,
-        icono: Icons.check_circle_rounded,
-        colorIcono: DashColors.green,
-        detalle: 'Asistió',
-        colorDetalle: DashColors.green,
-        decidido: true,
-      );
     case BookingStatus.pendingApproval:
-      return const AdminAlumnoEstado(
-        acento: DashColors.amber,
-        icono: Icons.hourglass_top_rounded,
-        colorIcono: DashColors.amber,
-        detalle: 'Confirmó por app — esperando aprobación',
-        colorDetalle: DashColors.amber,
-        decidido: false,
+      return AdminAlumnoEstado(
+        acento: DashColors.green,
+        detalle: _detalleAsistio(b),
+        colorDetalle: DashColors.green,
+        asistio: true,
       );
     case BookingStatus.rejected:
-      return const AdminAlumnoEstado(
-        acento: DashColors.red,
-        icono: Icons.cancel_rounded,
-        colorIcono: DashColors.red,
-        detalle: 'Confirmación rechazada',
-        colorDetalle: DashColors.red,
-        decidido: true,
-      );
     case BookingStatus.noShow:
       return const AdminAlumnoEstado(
         acento: DashColors.red,
-        icono: Icons.cancel_rounded,
-        colorIcono: DashColors.red,
         detalle: 'No asistió',
         colorDetalle: DashColors.red,
-        decidido: true,
+        asistio: false,
       );
     case BookingStatus.cancelled:
       return const AdminAlumnoEstado(
         acento: Colors.grey,
-        icono: Icons.block_rounded,
-        colorIcono: Colors.grey,
-        detalle: 'Cancelada',
+        detalle: 'Canceló',
         colorDetalle: Colors.grey,
-        decidido: true,
       );
     case BookingStatus.confirmed:
-      return AdminAlumnoEstado(
-        icono: Icons.radio_button_unchecked_rounded,
-        colorIcono: Colors.white38,
-        detalle: b.userConfirmedAttendance
-            ? 'Confirmó asistencia'
-            : 'Sin confirmar',
-        colorDetalle: b.userConfirmedAttendance
-            ? DashColors.green
-            : DashColors.orange,
-        decidido: false,
+      return const AdminAlumnoEstado(
+        detalle: 'Sin confirmar',
+        colorDetalle: DashColors.orange,
       );
   }
-}
-
-/// Qué operación del ViewModel corresponde a la decisión del admin.
-enum AdminAccionAsistencia {
-  marcarAsistencia,
-  marcarNoShow,
-  rechazarConfirmacion,
-}
-
-/// Confirmar -> asistió; Rechazar -> no asistió, o rechaza la confirmación
-/// del alumno si estaba esperando aprobación.
-AdminAccionAsistencia adminAccionDeDecision(
-  BookingStatus status, {
-  required bool asistio,
-}) {
-  if (asistio) return AdminAccionAsistencia.marcarAsistencia;
-  if (status == BookingStatus.pendingApproval) {
-    return AdminAccionAsistencia.rechazarConfirmacion;
-  }
-  return AdminAccionAsistencia.marcarNoShow;
 }
 
 /// ¿Hay reservas sin decisión para ofrecer "Confirmar todos"?
-bool adminHayPendientesDeDecision(Iterable<Booking> bookings) => bookings.any(
-  (b) =>
-      b.status == BookingStatus.confirmed ||
-      b.status == BookingStatus.pendingApproval,
-);
-
-/// Asistencias por aprobar en el orden de la lista: el día más reciente
-/// primero y, dentro del día, por hora de clase.
-List<Booking> adminOrdenarPendientes(
-  Iterable<Booking> bookings, {
-  String? soloInstructor,
-}) {
-  final lista = bookings
-      .where((b) => soloInstructor == null || b.instructor == soloInstructor)
-      .toList();
-  lista.sort((a, b) {
-    final porDia = b.classDate.compareTo(a.classDate);
-    return porDia != 0 ? porDia : a.scheduleTime.compareTo(b.scheduleTime);
-  });
-  return lista;
-}
+bool adminHayPendientesDeDecision(Iterable<Booking> bookings) =>
+    bookings.any((b) => b.status == BookingStatus.confirmed);
 
 /// Iniciales para el avatar ("Diego Merino" -> "DM", "Madonna" -> "M").
 String adminIniciales(String nombre) {

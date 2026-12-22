@@ -192,7 +192,7 @@ void main() {
   });
 
   group('adminContarReservas', () {
-    test('cuenta asistidos, por aprobar, inscritos vivos y total', () {
+    test('cuenta asistidos, inscritos vivos y total', () {
       final c = adminContarReservas([
         _reserva('1', BookingStatus.attended),
         _reserva('2', BookingStatus.attended),
@@ -202,12 +202,12 @@ void main() {
         _reserva('6', BookingStatus.noShow),
         _reserva('7', BookingStatus.rejected),
       ], cupo: 30);
-      expect(c.asistieron, 2);
-      expect(c.porAprobar, 1);
+      // La confirmación de una versión antigua cuenta como asistida.
+      expect(c.asistieron, 3);
       expect(c.inscritos, 4);
       expect(c.totalReservas, 7);
-      expect(c.texto, '2/30');
-      expect(c.avance, closeTo(2 / 30, 1e-9));
+      expect(c.texto, '3/30');
+      expect(c.avance, closeTo(3 / 30, 1e-9));
     });
 
     test('sin reservas: 0/cupo y barra vacía', () {
@@ -324,75 +324,40 @@ void main() {
   });
 
   group('adminEstadoDeReserva', () {
-    test('asistió: verde y definitivo', () {
-      final e = adminEstadoDeReserva(_reserva('1', BookingStatus.attended));
-      expect(e.decidido, isTrue);
-      expect(e.detalle, 'Asistió');
+    AdminAlumnoEstado estado(BookingStatus s, {String? via}) =>
+        adminEstadoDeReserva(_reserva('1', s).copyWith(attendedVia: via));
+
+    test('asistió: verde y dice cómo se registró', () {
+      final e = estado(BookingStatus.attended);
+      expect(e.asistio, isTrue);
       expect(e.acento, DashColors.green);
+      expect(e.detalle, 'Asistió');
+      String detalle(String via) =>
+          estado(BookingStatus.attended, via: via).detalle;
+      expect(detalle(AttendedVia.app), 'Asistió · confirmó en la app');
+      expect(detalle(AttendedVia.qr), 'Asistió · escaneó el QR');
+      expect(detalle(AttendedVia.admin), 'Asistió · marcado por el Kru');
     });
 
-    test('por aprobar: ámbar, sin decidir', () {
-      final e = adminEstadoDeReserva(
-        _reserva('1', BookingStatus.pendingApproval),
-      );
-      expect(e.decidido, isFalse);
-      expect(e.detalle, 'Confirmó por app — esperando aprobación');
-      expect(e.acento, DashColors.amber);
+    test('confirmada desde una versión antigua cuenta como asistió', () {
+      expect(estado(BookingStatus.pendingApproval).asistio, isTrue);
     });
 
-    test('rechazada, no asistió y cancelada son definitivas', () {
-      for (final s in [
-        BookingStatus.rejected,
-        BookingStatus.noShow,
-        BookingStatus.cancelled,
-      ]) {
-        expect(adminEstadoDeReserva(_reserva('1', s)).decidido, isTrue);
-      }
-      expect(
-        adminEstadoDeReserva(_reserva('1', BookingStatus.rejected)).detalle,
-        'Confirmación rechazada',
-      );
-      expect(
-        adminEstadoDeReserva(_reserva('1', BookingStatus.noShow)).detalle,
-        'No asistió',
-      );
-    });
-
-    test('confirmada: distingue si el alumno confirmó o no', () {
-      final sin = adminEstadoDeReserva(_reserva('1', BookingStatus.confirmed));
-      final con = adminEstadoDeReserva(
-        _reserva('1', BookingStatus.confirmed, confirmo: true),
-      );
-      expect(sin.decidido, isFalse);
-      expect(sin.acento, isNull);
-      expect(sin.detalle, 'Sin confirmar');
-      expect(con.detalle, 'Confirmó asistencia');
-    });
-  });
-
-  group('adminAccionDeDecision', () {
-    test('confirmar siempre marca asistencia', () {
-      for (final s in BookingStatus.values) {
-        expect(
-          adminAccionDeDecision(s, asistio: true),
-          AdminAccionAsistencia.marcarAsistencia,
-        );
+    test('no asistió: rojo, igual para las rechazadas antiguas', () {
+      for (final s in [BookingStatus.noShow, BookingStatus.rejected]) {
+        final e = estado(s);
+        expect(e.asistio, isFalse);
+        expect(e.detalle, 'No asistió');
+        expect(e.acento, DashColors.red);
       }
     });
 
-    test(
-      'rechazar: pendiente de aprobación -> rechaza; resto -> no asistió',
-      () {
-        expect(
-          adminAccionDeDecision(BookingStatus.pendingApproval, asistio: false),
-          AdminAccionAsistencia.rechazarConfirmacion,
-        );
-        expect(
-          adminAccionDeDecision(BookingStatus.confirmed, asistio: false),
-          AdminAccionAsistencia.marcarNoShow,
-        );
-      },
-    );
+    test('sin confirmar y cancelada quedan sin marca', () {
+      expect(estado(BookingStatus.confirmed).asistio, isNull);
+      expect(estado(BookingStatus.confirmed).detalle, 'Sin confirmar');
+      expect(estado(BookingStatus.cancelled).asistio, isNull);
+      expect(estado(BookingStatus.cancelled).detalle, 'Canceló');
+    });
   });
 
   test('adminHayPendientesDeDecision', () {
@@ -408,12 +373,6 @@ void main() {
       adminHayPendientesDeDecision([
         _reserva('1', BookingStatus.attended),
         _reserva('2', BookingStatus.confirmed),
-      ]),
-      isTrue,
-    );
-    expect(
-      adminHayPendientesDeDecision([
-        _reserva('1', BookingStatus.pendingApproval),
       ]),
       isTrue,
     );

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/config/app_constants.dart';
+import '../../../../core/services/attendance_window.dart';
 
 class DashboardViewModel extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -329,21 +330,17 @@ class DashboardViewModel extends ChangeNotifier {
           int.parse(timeParts[1]),
         );
 
-        // Ventana de confirmación: 30 min después de la clase
-        final confirmationWindowEnd = classDateTime.add(
-          const Duration(minutes: 30),
+        // El cierre lo hace el servidor; mientras no corra se muestra igual.
+        final missedConfirmation = AttendanceWindow.isClosed(
+          classDateTime,
+          esPrimeraClaseDelDia: false,
+          now: now,
         );
-        final missedConfirmation = now.isAfter(confirmationWindowEnd);
 
         if (status == 'confirmed') {
           // Verificar si pasó la ventana de confirmación sin confirmar
           if (missedConfirmation && !userConfirmedAttendance) {
             noAsistidas++;
-            // Actualizar el estado en Firestore
-            await _firestore.collection('bookings').doc(doc.id).update({
-              'status': 'noShow',
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
           } else if (normalizedClassDate.isAfter(today) ||
               normalizedClassDate.isAtSameMomentAs(today)) {
             // Clase de hoy o futura confirmada = agendada
@@ -354,8 +351,8 @@ class DashboardViewModel extends ChangeNotifier {
         } else if (status == 'noShow') {
           noAsistidas++;
         } else if (status == 'pendingApproval') {
-          // Confirmada por el alumno, esperando aprobación del admin
-          agendadas++;
+          // Confirmada desde una versión antigua de la app
+          asistidas++;
         } else if (status == 'rejected') {
           noAsistidas++;
         }
@@ -589,11 +586,12 @@ class DashboardViewModel extends ChangeNotifier {
           int.parse(timeParts[1]),
         );
 
-        // Ventana de confirmación: 30 min después de la clase
-        final confirmationWindowEnd = classDateTime.add(
-          const Duration(minutes: 30),
+        // El cierre lo hace el servidor; mientras no corra se muestra igual.
+        final missedConfirmation = AttendanceWindow.isClosed(
+          classDateTime,
+          esPrimeraClaseDelDia: false,
+          now: now,
         );
-        final missedConfirmation = now.isAfter(confirmationWindowEnd);
 
         if (status == 'confirmed') {
           // Verificar si pasó la ventana de confirmación sin confirmar
@@ -611,8 +609,8 @@ class DashboardViewModel extends ChangeNotifier {
           noAsistidas++;
           clasesUsadas++;
         } else if (status == 'pendingApproval') {
-          // Confirmada por el alumno, esperando aprobación del admin
-          agendadas++;
+          // Confirmada desde una versión antigua de la app
+          asistidas++;
           clasesUsadas++;
         } else if (status == 'rejected') {
           noAsistidas++;

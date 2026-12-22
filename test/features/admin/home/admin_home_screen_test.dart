@@ -21,7 +21,6 @@ AdminHomeData _conDatos({
   int pagosPendientes = 0,
   int alumnosPorAprobar = 0,
   int membresiasPorVencer = 0,
-  int asistenciasPorAprobar = 0,
   int? inscritosDe20,
 }) => AdminHomeData(
   asistenciasHoy: 74,
@@ -33,7 +32,6 @@ AdminHomeData _conDatos({
   pagosPendientes: pagosPendientes,
   alumnosPorAprobar: alumnosPorAprobar,
   membresiasPorVencer: membresiasPorVencer,
-  asistenciasPorAprobar: asistenciasPorAprobar,
   clases: [
     _clase('07:00', 12),
     _clase('08:00', 9),
@@ -160,20 +158,18 @@ void main() {
           pagosPendientes: 2,
           alumnosPorAprobar: 1,
           membresiasPorVencer: 3,
-          asistenciasPorAprobar: 3,
           inscritosDe20: 28,
         ),
       ),
     );
 
     expect(find.text('Todo en orden'), findsNothing);
-    expect(find.text('3 asistencias por aprobar'), findsOneWidget);
     expect(find.text('2 pagos pendientes de aprobación'), findsOneWidget);
     expect(find.text('1 alumno nuevo por aprobar'), findsOneWidget);
     expect(find.text('3 membresías vencen en 3 días'), findsOneWidget);
     expect(find.text('Clase de 20:00 casi llena'), findsOneWidget);
     expect(find.text('28 de 30 cupos ocupados'), findsOneWidget);
-    expect(find.text('REVISAR'), findsNWidgets(3));
+    expect(find.text('REVISAR'), findsNWidgets(2));
     expect(find.text('VER'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });

@@ -85,9 +85,12 @@ service cloud.firestore {
       // - Admin puede leer todo
       allow read: if request.auth != null;
 
-      // Crear: usuario autenticado (debe ser su propia reserva)
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
+      // Crear: el usuario su propia reserva, o un admin al agregar a un
+      // alumno que fue a la clase sin reservar
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
 
       // Actualizar: el usuario dueño o admin
       allow update: if request.auth != null && (

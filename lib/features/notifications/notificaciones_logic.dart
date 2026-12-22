@@ -38,6 +38,8 @@ List<Booking> inscripcionesPara(
   String? soloInstructor,
 }) {
   final lista = reservas
+      // Las que agregó un admin al pasar lista no son inscripciones.
+      .where((b) => b.addedBy == null)
       .where((b) => soloInstructor == null || b.instructor == soloInstructor)
       .toList();
   lista.sort((a, b) => b.createdAt.compareTo(a.createdAt));

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'package:ayutthaya_camp/core/config/app_constants.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
@@ -350,14 +349,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(e.bookings.confirmadas, ['a']);
-      expect(
-        find.text(
-          AppFlags.attendanceApprovalFlow
-              ? 'Confirmación enviada: queda pendiente de aprobación del admin'
-              : 'Asistencia confirmada',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Asistencia confirmada'), findsOneWidget);
     });
 
     testWidgets('si falla la confirmación no muestra el aviso de éxito', (

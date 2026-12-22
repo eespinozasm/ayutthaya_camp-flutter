@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_clases_page.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/viewmodels/admin_clases_viewmodel.dart';
+import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_alumnos_logic.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_clases_widgets.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
@@ -93,9 +94,15 @@ class FakeAdminClasesViewModel extends ChangeNotifier
     llamadas.add('noShow:$bookingId');
   }
 
+  List<AlumnoItem> alumnos = [];
+
   @override
-  Future<void> rejectAttendance(String bookingId) async {
-    llamadas.add('reject:$bookingId');
+  Future<List<AlumnoItem>> getAlumnos() async => alumnos;
+
+  @override
+  Future<void> addAttendee(ClassSchedule schedule, AlumnoItem alumno) async {
+    if (falla != null) throw falla!;
+    llamadas.add('add:${schedule.id}:${alumno.id}');
   }
 
   @override
@@ -256,8 +263,7 @@ void main() {
       expect(find.text('PASAR LISTA'), findsOneWidget);
       expect(find.text('SUSPENDER'), findsOneWidget);
       expect(find.text('Prof. Felipe Román'), findsOneWidget);
-      expect(find.text('1/30'), findsOneWidget); // 1 asistió de cupo 30
-      expect(find.text('1 por aprobar'), findsOneWidget);
+      expect(find.text('2/30'), findsOneWidget); // 2 asistieron de cupo 30
       expect(find.text('4 inscritos'), findsOneWidget);
 
       // Todavía no se muestra la lista de alumnos.
@@ -391,14 +397,9 @@ void main() {
       expect(find.text('Diego Merino'), findsOneWidget);
       expect(find.text('Valentina Soto'), findsOneWidget);
       expect(find.text('DM'), findsWidgets); // avatar con iniciales
-      expect(find.text('Asistió'), findsOneWidget);
-      expect(find.text('Cancelada'), findsOneWidget);
-      expect(find.text('Sin confirmar'), findsOneWidget);
-      expect(find.text('Confirmó asistencia'), findsOneWidget);
-      expect(
-        find.text('Confirmó por app — esperando aprobación'),
-        findsOneWidget,
-      );
+      expect(find.text('Asistió'), findsNWidgets(2)); // b1 y b2
+      expect(find.text('Canceló'), findsOneWidget);
+      expect(find.text('Sin confirmar'), findsNWidgets(2)); // b3 y b4
       expect(find.text('OCULTAR LISTA'), findsOneWidget);
 
       await tester.tap(find.text('OCULTAR LISTA'));
@@ -439,33 +440,112 @@ void main() {
       expect(find.text('Sin inscritos'), findsOneWidget);
     });
 
-    testWidgets(
-      'confirmar (asistió) y rechazar llaman a la operación correcta',
-      (tester) async {
-        final vm = _vmDelMockup();
+    testWidgets('se puede marcar y corregir a cualquier alumno', (
+      tester,
+    ) async {
+      final vm = _vmDelMockup();
+      await _montar(tester, vm);
+      await tester.tap(find.text('PASAR LISTA'));
+      await tester.pumpAndSettle();
+
+      final asistio = find.byTooltip('Marcar que asistió');
+      final falto = find.byTooltip('Marcar que no asistió');
+      // b1..b5; la cancelada (b5) solo puede pasar a asistida.
+      expect(asistio, findsNWidgets(5));
+      expect(falto, findsNWidgets(4));
+
+      // Corregir a uno ya marcado como asistido.
+      await tester.tap(falto.first);
+      await tester.pump();
+      expect(vm.llamadas, contains('noShow:b1'));
+
+      // Marcar a uno que no confirmó y a uno que canceló pero fue.
+      await tester.tap(asistio.at(2));
+      await tester.tap(asistio.last);
+      await tester.pump();
+      expect(vm.llamadas, containsAll(['attend:b3', 'attend:b5']));
+
+      // Tocar la marca vigente no escribe de nuevo.
+      await tester.tap(asistio.first);
+      await tester.pump();
+      expect(vm.llamadas, isNot(contains('attend:b1')));
+    });
+
+    group('agregar alumno', () {
+      AlumnoItem alumno(String id, String nombre) => AlumnoItem(
+        id: id,
+        name: nombre,
+        email: '$id@a.cl',
+        rawEmail: '$id@a.cl',
+        status: AlumnoStatus.active,
+      );
+
+      Future<FakeAdminClasesViewModel> abrirHoja(WidgetTester tester) async {
+        final vm = _vmDelMockup()
+          ..alumnos = [
+            alumno('ub1', 'Diego Merino'), // ya está en la clase
+            alumno('ub5', 'Camila Rojas'), // había cancelado
+            alumno('u99', 'Alba Ñungo'),
+          ];
         await _montar(tester, vm);
         await tester.tap(find.text('PASAR LISTA'));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Agregar alumno'));
+        await tester.pumpAndSettle();
+        return vm;
+      }
 
-        // Alumnos sin decisión: b2 (por aprobar), b3 y b4 (confirmadas).
-        expect(find.byTooltip('Confirmar (asistió)'), findsNWidgets(3));
-        expect(find.byTooltip('Rechazar (no asistió)'), findsNWidgets(3));
+      testWidgets('ofrece solo a quienes no están en la clase', (tester) async {
+        await abrirHoja(tester);
+        expect(find.text('AGREGAR ALUMNO'), findsOneWidget);
+        expect(find.text('ub1@a.cl'), findsNothing);
+        expect(find.text('ub5@a.cl'), findsOneWidget);
+        expect(find.text('u99@a.cl'), findsOneWidget);
+      });
 
-        await tester.tap(find.byTooltip('Confirmar (asistió)').first);
-        await tester.pump();
-        expect(vm.llamadas, contains('attend:b2'));
+      testWidgets('busca sin tildes y lo agrega como asistido', (tester) async {
+        final vm = await abrirHoja(tester);
+        await tester.enterText(find.byType(TextField), 'nungo');
+        await tester.pumpAndSettle();
+        expect(find.text('ub5@a.cl'), findsNothing);
 
-        // Rechazar al que espera aprobación -> rejectAttendance.
-        await tester.tap(find.byTooltip('Rechazar (no asistió)').first);
-        await tester.pump();
-        expect(vm.llamadas, contains('reject:b2'));
+        await tester.tap(find.text('Alba Ñungo'));
+        await tester.pumpAndSettle();
+        expect(vm.llamadas, contains('add:s2000:u99'));
+        expect(find.text('Alba Ñungo quedó como asistido'), findsOneWidget);
+      });
 
-        // Rechazar a una confirmada -> markNoShow.
-        await tester.tap(find.byTooltip('Rechazar (no asistió)').at(1));
-        await tester.pump();
-        expect(vm.llamadas, contains('noShow:b3'));
-      },
-    );
+      testWidgets('si había cancelado, reutiliza su reserva', (tester) async {
+        final vm = await abrirHoja(tester);
+        await tester.tap(find.text('ub5@a.cl'));
+        await tester.pumpAndSettle();
+        expect(vm.llamadas, contains('attend:b5'));
+        expect(vm.llamadas.where((l) => l.startsWith('add')), isEmpty);
+      });
+
+      testWidgets('si falla avisa con un mensaje claro', (tester) async {
+        final vm = await abrirHoja(tester);
+        vm.falla = Exception('permission-denied');
+        await tester.tap(find.text('Alba Ñungo'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No se pudo agregar. Inténtalo de nuevo.'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('no se ofrece antes de que empiece la clase', (tester) async {
+        await _montar(
+          tester,
+          _vmDelMockup(),
+          ahora: DateTime(2026, 12, 21, 12),
+        );
+        await tester.tap(find.text('20:00'));
+        await tester.pumpAndSettle();
+        expect(find.text('ALUMNOS INSCRITOS'), findsOneWidget);
+        expect(find.text('Agregar alumno'), findsNothing);
+      });
+    });
 
     testWidgets('error al marcar asistencia muestra snackbar', (tester) async {
       final vm = _vmDelMockup()..falla = Exception('sin permiso');
@@ -473,7 +553,7 @@ void main() {
       await tester.tap(find.text('PASAR LISTA'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Confirmar (asistió)').first);
+      await tester.tap(find.byTooltip('Marcar que asistió').at(2));
       await tester.pump();
       await tester.pump();
       expect(

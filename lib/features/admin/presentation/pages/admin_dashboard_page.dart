@@ -51,26 +51,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     super.dispose();
   }
 
-  AdminHomeData _datosDe(AdminDashboardViewModel vm, String? soloInstructor) =>
-      AdminHomeData(
-        asistenciasPorAprobar: vm.pendingAttendanceApprovals(
-          soloInstructor: soloInstructor,
-        ),
-        asistenciasHoy: vm.totalAsistencias,
-        capacidadHoy: vm.capacidadTotalHoy,
-        clasesCompletadas: vm.clasesCompletadas,
-        clasesTotales: vm.clasesTotales,
-        nuevosAlumnos: vm.alumnosNuevos,
-        ingresos: vm.pagosRecibidos,
-        pagosPendientes: vm.pendingPayments,
-        alumnosPorAprobar: vm.pendingUsers,
-        membresiasPorVencer: vm.expiringMemberships,
-        clases: construirClasesHoy(
-          vm.scheduleStats,
-          capacidadTotalHoy: vm.capacidadTotalHoy,
-          clasesTotales: vm.clasesTotales,
-        ),
-      );
+  AdminHomeData _datosDe(AdminDashboardViewModel vm) => AdminHomeData(
+    asistenciasHoy: vm.totalAsistencias,
+    capacidadHoy: vm.capacidadTotalHoy,
+    clasesCompletadas: vm.clasesCompletadas,
+    clasesTotales: vm.clasesTotales,
+    nuevosAlumnos: vm.alumnosNuevos,
+    ingresos: vm.pagosRecibidos,
+    pagosPendientes: vm.pendingPayments,
+    alumnosPorAprobar: vm.pendingUsers,
+    membresiasPorVencer: vm.expiringMemberships,
+    clases: construirClasesHoy(
+      vm.scheduleStats,
+      capacidadTotalHoy: vm.capacidadTotalHoy,
+      clasesTotales: vm.clasesTotales,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +83,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           return AdminHomeScreen(
             loading: viewModel.loading && !_cargadoAlgunaVez,
             errorMsg: viewModel.errorMsg,
-            data: _datosDe(viewModel, soloInstructor),
+            data: _datosDe(viewModel),
             now: DateTime.now(),
             onRefresh: viewModel.reload,
             onNavigate: widget.onNavigate,

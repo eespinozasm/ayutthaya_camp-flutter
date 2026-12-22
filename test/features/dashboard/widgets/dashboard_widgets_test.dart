@@ -98,7 +98,7 @@ void main() {
       await _tamano(tester);
       final b = _claseEn(
         const Duration(minutes: 5),
-        status: BookingStatus.pendingApproval,
+        status: BookingStatus.attended,
       );
       await tester.pumpWidget(
         _app(
@@ -113,7 +113,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Esperando aprobación'), findsOneWidget);
+      expect(find.text('Asistió'), findsOneWidget);
       expect(find.text('Confirmar asistencia'), findsNothing);
     });
 

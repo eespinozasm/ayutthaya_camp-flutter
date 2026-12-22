@@ -109,6 +109,9 @@ export const notifyAdminsOnBookingCreated = onDocumentCreated(
     if (!snapshot) return;
 
     const booking = snapshot.data();
+    // La agregó un admin al pasar lista: no es una inscripción del alumno.
+    if (booking.addedBy) return;
+
     const date = formatDate(booking.classDate);
     const count = await notifyAdmins({
       instructor: booking.instructor || undefined,

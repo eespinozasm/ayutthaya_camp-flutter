@@ -6,7 +6,6 @@ import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../widgets/admin_home_logic.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_alumnos_page.dart';
-import 'admin_asistencias_pendientes_page.dart';
 import 'admin_pagos_page.dart';
 import 'admin_clases_page.dart';
 import 'admin_reportes_page.dart';
@@ -49,8 +48,6 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
             AdminHomeDestino.pagos => _navigateToPagos(),
             AdminHomeDestino.alumnos => _selectTabById('alumnos'),
             AdminHomeDestino.clases => _selectTabById('clases'),
-            AdminHomeDestino.asistenciasPendientes =>
-              _abrirAsistenciasPendientes(),
           },
         ),
       ),
@@ -96,17 +93,6 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
     setState(() {
       _selectedIndex = index;
     });
-  }
-
-  void _abrirAsistenciasPendientes() {
-    final auth = context.read<AuthViewModel>();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AdminAsistenciasPendientesPage(
-          soloInstructor: auth.seesOnlyOwnClasses ? auth.instructorName : null,
-        ),
-      ),
-    );
   }
 
   void _navigateToPagos() {

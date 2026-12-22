@@ -206,27 +206,14 @@ void main() {
           pagosPendientes: 1,
           alumnosPorAprobar: 1,
           membresiasPorVencer: 1,
-          asistenciasPorAprobar: 1,
         ),
         _a(12),
       );
       expect(alertas.map((a) => a.titulo), [
-        '1 asistencia por aprobar',
         '1 pago pendiente de aprobación',
         '1 alumno nuevo por aprobar',
         '1 membresía vence en 3 días',
       ]);
-    });
-
-    test('asistencias por aprobar va primero y lleva a su lista', () {
-      final alertas = construirAlertas(
-        const AdminHomeData(asistenciasPorAprobar: 3, pagosPendientes: 1),
-        _a(12),
-      );
-      expect(alertas.first.tipo, AdminAlertaTipo.asistenciasPorAprobar);
-      expect(alertas.first.titulo, '3 asistencias por aprobar');
-      expect(alertas.first.accion, 'REVISAR');
-      expect(alertas.first.destino, AdminHomeDestino.asistenciasPendientes);
     });
 
     test('clase casi llena (>= 90%) en rojo', () {

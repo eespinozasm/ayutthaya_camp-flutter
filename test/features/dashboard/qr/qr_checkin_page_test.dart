@@ -70,8 +70,8 @@ void main() {
       expect(find.text('CHECK-IN'), findsOneWidget);
       expect(find.text('Registra tu asistencia'), findsOneWidget);
       expect(find.text('ESCANEA EL QR DEL GIMNASIO'), findsOneWidget);
-      expect(find.text('0–20 MIN'), findsOneWidget);
-      expect(find.text('+20 MIN'), findsOneWidget);
+      expect(find.text('A TIEMPO'), findsOneWidget);
+      expect(find.text('TARDE'), findsOneWidget);
       expect(find.text('ESCANEAR CÓDIGO QR'), findsOneWidget);
       // El texto corrido de antes ya no está.
       expect(find.text('Cómo funciona'), findsNothing);

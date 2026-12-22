@@ -37,10 +37,10 @@ void main() {
       expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
       expect(find.textContaining('Apunta la cámara al código'), findsOneWidget);
 
-      expect(find.text('0–20 MIN'), findsOneWidget);
+      expect(find.text('A TIEMPO'), findsOneWidget);
       expect(find.text('Asistencia registrada'), findsOneWidget);
-      expect(find.text('+20 MIN'), findsOneWidget);
-      expect(find.text('Se toma como no asistida'), findsOneWidget);
+      expect(find.text('TARDE'), findsOneWidget);
+      expect(find.text('Queda como no asistida'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

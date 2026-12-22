@@ -114,15 +114,6 @@ class BookingViewModel extends ChangeNotifier {
     }
   }
 
-  /// Marcar automáticamente como no asistida si pasó la ventana de confirmación
-  Future<void> processExpiredConfirmations() async {
-    try {
-      await _bookingService.processExpiredConfirmations();
-    } catch (e) {
-      debugPrint('Error procesando confirmaciones expiradas: $e');
-    }
-  }
-
   /// Verificar si tiene reserva
   Future<bool> hasBookingForClass(
     String userId,

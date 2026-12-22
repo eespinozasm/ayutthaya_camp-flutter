@@ -254,10 +254,10 @@ void main() {
     });
 
     test('ventana cerrada: sin acciones', () {
-      // 19:00 + 90 + 15 = 20:45.
+      // 19:00 + 90 + 20 = 20:50.
       final a = acciones(
         _reserva(dia: _hoy, hora: '19:00'),
-        now: DateTime(2026, 12, 21, 20, 45),
+        now: DateTime(2026, 12, 21, 20, 50),
       );
       expect(a.confirmar, AccionConfirmar.oculta);
       expect(a.cancelar, AccionCancelar.oculta);

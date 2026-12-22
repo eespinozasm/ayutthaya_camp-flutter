@@ -5,13 +5,12 @@ import '../../../../core/services/attendance_window.dart';
 /// calcula a partir de lo que ya carga `AdminDashboardViewModel`.
 
 /// Dónde debería llevar el toque de una alerta o de "Ver todas".
-enum AdminHomeDestino { pagos, alumnos, clases, asistenciasPendientes }
+enum AdminHomeDestino { pagos, alumnos, clases }
 
 /// Estado de una clase de hoy según la hora actual.
 enum ClaseEstado { lista, enCurso, proxima }
 
 enum AdminAlertaTipo {
-  asistenciasPorAprobar,
   pagosPendientes,
   alumnosPorAprobar,
   membresiasPorVencer,
@@ -62,8 +61,6 @@ class AdminHomeData {
   final int alumnosPorAprobar;
   final int membresiasPorVencer;
 
-  /// Reservas en estado pendingApproval, de cualquier fecha.
-  final int asistenciasPorAprobar;
   final List<AdminClaseHoy> clases;
 
   const AdminHomeData({
@@ -76,7 +73,6 @@ class AdminHomeData {
     this.pagosPendientes = 0,
     this.alumnosPorAprobar = 0,
     this.membresiasPorVencer = 0,
-    this.asistenciasPorAprobar = 0,
     this.clases = const [],
   });
 
@@ -231,27 +227,11 @@ const umbralCasiLlena = 0.9;
 /// Máximo de alertas "clase casi llena" para no tapar al resto.
 const maxAlertasClaseLlena = 3;
 
-String _plural(int n, String singular, String plural) =>
-    n == 1 ? '1 $singular' : '$n $plural';
-
 /// Alertas importantes, en orden: pendientes de aprobar primero y luego las
 /// clases casi llenas que aún no terminan.
 List<AdminAlerta> construirAlertas(AdminHomeData data, DateTime ahora) {
   final alertas = <AdminAlerta>[];
 
-  if (data.asistenciasPorAprobar > 0) {
-    alertas.add(
-      AdminAlerta(
-        tipo: AdminAlertaTipo.asistenciasPorAprobar,
-        tono: AdminAlertaTono.ambar,
-        titulo:
-            '${_plural(data.asistenciasPorAprobar, 'asistencia', 'asistencias')} por aprobar',
-        subtitulo: 'Alumnos confirmaron desde la app',
-        accion: 'REVISAR',
-        destino: AdminHomeDestino.asistenciasPendientes,
-      ),
-    );
-  }
   if (data.pagosPendientes > 0) {
     alertas.add(
       AdminAlerta(

@@ -66,6 +66,13 @@ void main() {
     );
   });
 
+  test('las que agregó un admin al pasar lista no se avisan', () {
+    expect(
+      inscripcionesPara([_reserva().copyWith(addedBy: 'admin1')]),
+      isEmpty,
+    );
+  });
+
   test('haceCuanto', () {
     String hace(Duration d) => haceCuanto(_now.subtract(d), _now);
     expect(hace(const Duration(seconds: 20)), 'ahora');

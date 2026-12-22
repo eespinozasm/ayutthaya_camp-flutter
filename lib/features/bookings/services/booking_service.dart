@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
+import 'qr_checkin_rules.dart';
 import '../../schedules/models/schedule_override.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/config/app_constants.dart';
+import '../../../core/services/attendance_window.dart';
 import '../../../core/services/chilean_holidays.dart';
 
 class BookingService {
@@ -420,65 +422,34 @@ class BookingService {
     }
   }
 
-  /// Confirmar asistencia (usuario)
-  ///
-  /// Con [AppFlags.attendanceApprovalFlow] la confirmación deja la reserva
-  /// en `pendingApproval`: el admin debe aprobarla (→ attended, cuenta para
-  /// ranking y reportes) o rechazarla (→ rejected). Con el flag apagado se
-  /// marca attended de inmediato, igual que el check-in por QR.
+  /// Confirmar asistencia (usuario): queda asistida de inmediato.
   Future<void> confirmAttendance(String bookingId) async {
     try {
-      if (AppFlags.attendanceApprovalFlow) {
-        await _firestore.collection('bookings').doc(bookingId).update({
-          'status': BookingStatus.pendingApproval.name,
-          'userConfirmedAttendance': true,
-          'attendanceConfirmedAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      } else {
-        await _firestore.collection('bookings').doc(bookingId).update({
-          'status': BookingStatus.attended.name,
-          'attendedAt': FieldValue.serverTimestamp(),
-          'userConfirmedAttendance': true,
-          'attendanceConfirmedAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      final ref = _firestore.collection('bookings').doc(bookingId);
+      await _firestore.runTransaction((transaction) async {
+        final data = (await transaction.get(ref)).data();
+        final status = data?['status'];
+        if (status == BookingStatus.attended.name) return;
+        // El admin pudo marcarla como no asistida mientras tanto: manda él.
+        if (status != BookingStatus.confirmed.name) {
+          throw Exception('Esta reserva ya no se puede confirmar');
+        }
+        transaction.update(ref, _camposAsistencia(AttendedVia.app));
+      });
     } catch (e) {
       throw Exception('Error al confirmar asistencia: $e');
     }
   }
 
-  /// Procesar confirmaciones expiradas y marcarlas como no asistida
-  Future<void> processExpiredConfirmations() async {
-    try {
-      // Obtener todas las reservas confirmadas que no tienen confirmación de usuario
-      final bookings = await _firestore
-          .collection('bookings')
-          .where('status', isEqualTo: BookingStatus.confirmed.name)
-          .where('userConfirmedAttendance', isEqualTo: false)
-          .get();
-
-      for (var doc in bookings.docs) {
-        final booking = Booking.fromFirestore(doc);
-
-        // Verificar si pasó la ventana de confirmación
-        if (booking.missedConfirmationWindow()) {
-          // Marcar como no asistida
-          await _firestore.collection('bookings').doc(doc.id).update({
-            'status': BookingStatus.noShow.name,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-
-          debugPrint(
-            '📌 Booking ${doc.id} marcada como no asistida (no confirmó)',
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('Error procesando confirmaciones expiradas: $e');
-    }
-  }
+  /// Campos que escribe el propio alumno al registrar su asistencia.
+  Map<String, dynamic> _camposAsistencia(String via) => {
+    'status': BookingStatus.attended.name,
+    'attendedAt': FieldValue.serverTimestamp(),
+    'attendedVia': via,
+    'userConfirmedAttendance': true,
+    'attendanceConfirmedAt': FieldValue.serverTimestamp(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  };
 
   /// Verificar si un usuario ya tiene reserva para una clase
   Future<bool> hasBookingForClass(
@@ -644,17 +615,17 @@ class BookingService {
     }
   }
 
-  /// Procesar check-in por código QR genérico del gimnasio
+  /// Procesar check-in por código QR genérico del gimnasio.
   ///
-  /// Lógica:
-  /// - Detecta automáticamente qué clase está activa ahora (ventana de 20 min)
-  /// - Si hay clase activa (0-20 min): marca asistencia
-  /// - Si escanea después de 20 min de una clase: marca esa clase como no asistida
-  /// - Si no hay clases hoy: error
+  /// Registra la asistencia de la clase cuya ventana esté abierta (ver
+  /// [AttendanceWindow]: desde 15 min antes y hasta 20 min después de que
+  /// termina), con o sin reserva previa. Si la clase reservada ya cerró queda
+  /// como no asistida y se le indica que hable con el Kru.
   Future<Map<String, dynamic>> processQRCheckIn({
     required String userId,
     required String userName,
     required String userEmail,
+    @visibleForTesting DateTime? ahora,
   }) async {
     try {
       // ✅ FIX #1 y #2: Validar membresía activa y límite de clases
@@ -709,311 +680,91 @@ class BookingService {
         }
       }
 
-      final now = DateTime.now();
+      final now = ahora ?? DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      // Feriados de lunes a viernes usan el horario del sábado
-      final currentDayOfWeek = ChileanHolidays.effectiveDayOfWeek(now);
 
-      debugPrint('🔍 Procesando QR Check-in genérico:');
-      debugPrint('   - Usuario: $userName ($userId)');
-      debugPrint(
-        '   - Hora actual: ${now.hour}:${now.minute.toString().padLeft(2, '0')}',
+      final clases = await _clasesDeHoy(now, today);
+      if (clases.isEmpty) {
+        throw Exception('No hay clases programadas para hoy');
+      }
+
+      final reservasSnapshot = await _firestore
+          .collection('bookings')
+          .where('userId', isEqualTo: userId)
+          .where('classDate', isEqualTo: Timestamp.fromDate(today))
+          .get();
+      final reservas = reservaPorHorario(
+        reservasSnapshot.docs.map(Booking.fromFirestore),
       );
-      debugPrint('   - Día: $currentDayOfWeek');
 
-      // PASO 1: Buscar todas las clases de hoy
-      final allSchedulesSnapshot = await _firestore
-          .collection('class_schedules')
-          .where('active', isEqualTo: true)
-          .get();
-
-      // Horarios deshabilitados puntualmente para hoy: no reciben check-in
-      // ni deben marcar noShow (la clase no se dictó).
-      final overridesSnapshot = await _firestore
-          .collection('schedule_overrides')
-          .where('dateKey', isEqualTo: ScheduleOverride.dateKeyFor(today))
-          .where('disabled', isEqualTo: true)
-          .get();
-      final disabledScheduleIds = overridesSnapshot.docs
-          .map((doc) => doc.data()['scheduleId'] as String? ?? '')
-          .toSet();
-
-      // Clasificar clases en: activas (0-20 min) y pasadas (>20 min)
-      List<Map<String, dynamic>> activeClasses = [];
-      List<Map<String, dynamic>> recentlyPassedClasses = [];
-
-      for (var doc in allSchedulesSnapshot.docs) {
-        final data = doc.data();
-        final classDays = List<int>.from(data['daysOfWeek'] ?? []);
-
-        // Verificar si la clase es hoy
-        if (!classDays.contains(currentDayOfWeek)) continue;
-
-        // Horario suspendido hoy: se ignora por completo
-        if (disabledScheduleIds.contains(doc.id)) {
-          debugPrint('   🚫 Clase ${data['time']} suspendida hoy: se omite');
-          continue;
-        }
-
-        final classTime = data['time'] as String;
-        final parts = classTime.split(':');
-        final hour = int.parse(parts[0]);
-        final minute = int.parse(parts[1]);
-
-        final classStartTime = DateTime(
-          now.year,
-          now.month,
-          now.day,
-          hour,
-          minute,
-        );
-        final minutesSinceStart = now.difference(classStartTime).inMinutes;
-
-        // Clase activa: desde 15 min antes del inicio (llegada temprana,
-        // consistente con la ventana del botón de confirmación) hasta
-        // 20 minutos después de iniciada.
-        if (minutesSinceStart >= -15 && minutesSinceStart <= 20) {
-          activeClasses.add({
-            'id': doc.id,
-            'time': classTime,
-            'type': data['type'],
-            'instructor': data['instructor'],
-            'capacity': data['capacity'] ?? 30,
-            'startTime': classStartTime,
-            'minutesSinceStart': minutesSinceStart,
-          });
-          debugPrint(
-            '   ✅ Clase activa encontrada: ${data['type']} a las $classTime ($minutesSinceStart min)',
-          );
-        }
-        // Clase que pasó hace poco: entre 21 minutos y hasta el final del día
-        else if (minutesSinceStart > 20 && classStartTime.isBefore(now)) {
-          recentlyPassedClasses.add({
-            'id': doc.id,
-            'time': classTime,
-            'type': data['type'],
-            'instructor': data['instructor'],
-            'startTime': classStartTime,
-            'minutesSinceStart': minutesSinceStart,
-          });
-          debugPrint(
-            '   ⏰ Clase pasada encontrada: ${data['type']} a las $classTime (hace $minutesSinceStart min)',
-          );
-        }
+      final clase = claseParaEscaneo(clases, reservas, now);
+      if (clase == null) {
+        return _escaneoFueraDeVentana(clases, reservas, now);
       }
 
-      // CASO 1: HAY CLASE(S) ACTIVA(S) - Registrar asistencia
-      if (activeClasses.isNotEmpty) {
-        debugPrint(
-          '📍 ${activeClasses.length} clase(s) activa(s) encontrada(s)',
+      Map<String, dynamic> respuesta(String action, String message) => {
+        'success': true,
+        'message': message,
+        'action': action,
+        'classTime': clase.time,
+        'classType': clase.type,
+      };
+
+      final reserva = reservas[clase.id];
+      if (reserva?.status == BookingStatus.attended) {
+        return respuesta(
+          'already_attended',
+          'Ya tienes registrada tu asistencia a ${clase.type} de las ${clase.time}',
         );
-
-        // Ordenar por tiempo más reciente (la que empezó más recientemente)
-        activeClasses.sort(
-          (a, b) => (b['minutesSinceStart'] as int).compareTo(
-            a['minutesSinceStart'] as int,
-          ),
+      }
+      if (reserva?.status == BookingStatus.noShow &&
+          reserva?.attendedBy != null) {
+        return respuesta(
+          'already_no_show',
+          'El Kru marcó esta clase como no asistida. Si es un error, háblalo con él.',
         );
+      }
 
-        final targetClass = activeClasses.first;
-        final scheduleId = targetClass['id'] as String;
-        final scheduleTime = targetClass['time'] as String;
-        final scheduleType = targetClass['type'] as String;
-        final instructor = targetClass['instructor'] as String;
-
-        debugPrint(
-          '   → Registrando asistencia en: $scheduleType a las $scheduleTime',
-        );
-
-        // Verificar si ya tiene booking para esta clase
-        final existingBooking = await _firestore
+      if (reserva != null) {
+        await _firestore
             .collection('bookings')
-            .where('userId', isEqualTo: userId)
-            .where('scheduleId', isEqualTo: scheduleId)
-            .where('classDate', isEqualTo: Timestamp.fromDate(today))
-            .limit(1)
-            .get();
+            .doc(reserva.id)
+            .update(_camposAsistencia(AttendedVia.qr));
+        return respuesta(
+          'marked_attended',
+          'Asistencia registrada exitosamente',
+        );
+      }
 
-        if (existingBooking.docs.isNotEmpty) {
-          final bookingId = existingBooking.docs.first.id;
-          final existingData = existingBooking.docs.first.data();
-          final currentStatus = existingData['status'];
-
-          if (currentStatus == BookingStatus.attended.name) {
-            return {
-              'success': true,
-              'message':
-                  'Ya tienes registrada tu asistencia a $scheduleType de las $scheduleTime',
-              'action': 'already_attended',
-              'classTime': scheduleTime,
-              'classType': scheduleType,
-            };
-          }
-
-          // Actualizar booking existente a attended
-          await _firestore.collection('bookings').doc(bookingId).update({
-            'status': BookingStatus.attended.name,
-            'attendedAt': FieldValue.serverTimestamp(),
-            'userConfirmedAttendance': true,
-            'attendanceConfirmedAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-
-          return {
-            'success': true,
-            'message': 'Asistencia registrada exitosamente',
-            'action': 'marked_attended',
-            'classTime': scheduleTime,
-            'classType': scheduleType,
-          };
-        } else {
-          // No tiene booking previo, crear uno nuevo como attended
-          debugPrint('   - Creando nuevo booking...');
-
-          // Verificar capacidad
-          final capacity = await _getAvailableCapacity(scheduleId, today);
-          if (capacity <= 0) {
-            throw Exception(
-              'La clase de $scheduleType a las $scheduleTime está llena',
-            );
-          }
-
-          final booking = Booking(
-            userId: userId,
-            userName: userName,
-            userEmail: userEmail,
-            scheduleId: scheduleId,
-            scheduleTime: scheduleTime,
-            scheduleType: scheduleType,
-            instructor: instructor,
-            classDate: today,
-            status: BookingStatus.attended,
-            createdAt: now,
-            userConfirmedAttendance: true,
-            attendanceConfirmedAt: now,
-            attendedAt: now,
+      // Sin reserva previa: se crea ya asistida.
+      if (await _getAvailableCapacity(clase.id, today) <= 0) {
+        throw Exception(
+          'La clase de ${clase.type} a las ${clase.time} está llena',
+        );
+      }
+      await _firestore
+          .collection('bookings')
+          .add(
+            Booking(
+              userId: userId,
+              userName: userName,
+              userEmail: userEmail,
+              scheduleId: clase.id,
+              scheduleTime: clase.time,
+              scheduleType: clase.type,
+              instructor: clase.instructor,
+              classDate: today,
+              status: BookingStatus.attended,
+              createdAt: now,
+              userConfirmedAttendance: true,
+              attendanceConfirmedAt: now,
+              attendedAt: now,
+              attendedVia: AttendedVia.qr,
+            ).toMap(),
           );
-
-          final docRef = await _firestore
-              .collection('bookings')
-              .add(booking.toMap());
-          debugPrint('✅ Booking creado y marcado como attended: ${docRef.id}');
-
-          return {
-            'success': true,
-            'message': 'Asistencia registrada exitosamente',
-            'action': 'created_and_attended',
-            'classTime': scheduleTime,
-            'classType': scheduleType,
-          };
-        }
-      }
-
-      // CASO 2: NO HAY CLASES ACTIVAS - Buscar clase más reciente que haya pasado
-      if (recentlyPassedClasses.isNotEmpty) {
-        debugPrint(
-          '⚠️ No hay clases activas. Buscando clase más reciente que pasó...',
-        );
-
-        // Ordenar por la que pasó más recientemente
-        recentlyPassedClasses.sort(
-          (a, b) => (a['minutesSinceStart'] as int).compareTo(
-            b['minutesSinceStart'] as int,
-          ),
-        );
-
-        final mostRecentClass = recentlyPassedClasses.first;
-        final scheduleId = mostRecentClass['id'] as String;
-        final scheduleTime = mostRecentClass['time'] as String;
-        final scheduleType = mostRecentClass['type'] as String;
-
-        debugPrint(
-          '   → Clase más reciente: $scheduleType a las $scheduleTime (hace ${mostRecentClass['minutesSinceStart']} min)',
-        );
-
-        // Buscar o crear booking para esta clase y marcarlo como noShow
-        final existingBooking = await _firestore
-            .collection('bookings')
-            .where('userId', isEqualTo: userId)
-            .where('scheduleId', isEqualTo: scheduleId)
-            .where('classDate', isEqualTo: Timestamp.fromDate(today))
-            .limit(1)
-            .get();
-
-        if (existingBooking.docs.isNotEmpty) {
-          final bookingId = existingBooking.docs.first.id;
-          final existingData = existingBooking.docs.first.data();
-          final currentStatus = existingData['status'];
-
-          if (currentStatus == BookingStatus.noShow.name) {
-            return {
-              'success': true,
-              'message':
-                  'Esta clase de $scheduleType ($scheduleTime) ya está marcada como no asistida',
-              'action': 'already_no_show',
-              'classTime': scheduleTime,
-              'classType': scheduleType,
-            };
-          }
-
-          // No degradar asistencias ya registradas ni confirmaciones
-          // que esperan aprobación del admin.
-          if (currentStatus == BookingStatus.attended.name) {
-            return {
-              'success': true,
-              'message':
-                  'Tu asistencia a $scheduleType de las $scheduleTime ya estaba registrada',
-              'action': 'already_attended',
-              'classTime': scheduleTime,
-              'classType': scheduleType,
-            };
-          }
-          if (currentStatus == BookingStatus.pendingApproval.name) {
-            return {
-              'success': true,
-              'message':
-                  'Tu confirmación de $scheduleType ($scheduleTime) está esperando la aprobación del administrador',
-              'action': 'pending_approval',
-              'classTime': scheduleTime,
-              'classType': scheduleType,
-            };
-          }
-
-          // Marcar booking existente como noShow
-          await _firestore.collection('bookings').doc(bookingId).update({
-            'status': BookingStatus.noShow.name,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-
-          return {
-            'success': true,
-            'message':
-                'La clase de $scheduleType ($scheduleTime) ha sido marcada como no asistida',
-            'action': 'marked_no_show',
-            'classTime': scheduleTime,
-            'classType': scheduleType,
-          };
-        } else {
-          // Sin booking previo no se crea un noShow: marcaría inasistencia
-          // de una clase que el usuario nunca agendó y ensucia estadísticas.
-          debugPrint('   - Sin booking previo: no se registra noShow');
-
-          return {
-            'success': false,
-            'message':
-                'La clase de $scheduleType ($scheduleTime) ya comenzó '
-                'hace más de 20 minutos y no tenías reserva para ella. '
-                'Agenda tu próxima clase desde la app.',
-            'action': 'no_active_class',
-            'classTime': scheduleTime,
-            'classType': scheduleType,
-          };
-        }
-      }
-
-      // CASO 3: No hay clases hoy
-      throw Exception(
-        'No hay clases programadas para hoy o aún no ha comenzado ninguna clase',
+      return respuesta(
+        'created_and_attended',
+        'Asistencia registrada exitosamente',
       );
     } catch (e) {
       debugPrint('❌ Error en QR check-in: $e');
@@ -1023,6 +774,111 @@ class BookingService {
         'action': 'error',
       };
     }
+  }
+
+  /// Clases que se dictan hoy, sin las suspendidas. Los feriados de lunes a
+  /// viernes usan el horario del sábado.
+  Future<List<ClaseDeHoy>> _clasesDeHoy(DateTime now, DateTime today) async {
+    final diaSemana = ChileanHolidays.effectiveDayOfWeek(now);
+    final horarios = await _firestore
+        .collection('class_schedules')
+        .where('active', isEqualTo: true)
+        .get();
+    final deHoy = horarios.docs
+        .where(
+          (d) =>
+              List<int>.from(d.data()['daysOfWeek'] ?? []).contains(diaSemana),
+        )
+        .toList();
+
+    final overrides = await _firestore
+        .collection('schedule_overrides')
+        .where('dateKey', isEqualTo: ScheduleOverride.dateKeyFor(today))
+        .where('disabled', isEqualTo: true)
+        .get();
+    final suspendidos = {
+      for (final d in overrides.docs) d.data()['scheduleId'] as String? ?? '',
+    };
+
+    final horas = [for (final d in deHoy) d.data()['time'] as String];
+    return [
+      for (final d in deHoy)
+        if (!suspendidos.contains(d.id))
+          _claseDeHoy(d.id, d.data(), today, horas),
+    ];
+  }
+
+  ClaseDeHoy _claseDeHoy(
+    String id,
+    Map<String, dynamic> data,
+    DateTime today,
+    List<String> horas,
+  ) {
+    final time = data['time'] as String;
+    final partes = time.split(':');
+    return ClaseDeHoy(
+      id: id,
+      time: time,
+      type: data['type'] as String,
+      instructor: data['instructor'] as String,
+      inicio: DateTime(
+        today.year,
+        today.month,
+        today.day,
+        int.parse(partes[0]),
+        int.parse(partes[1]),
+      ),
+      esPrimeraDelDia: AttendanceWindow.esPrimeraClaseDelDia(time, horas),
+    );
+  }
+
+  /// Respuesta cuando no hay ninguna clase abierta para registrar.
+  Future<Map<String, dynamic>> _escaneoFueraDeVentana(
+    List<ClaseDeHoy> clases,
+    Map<String, Booking> reservas,
+    DateTime now,
+  ) async {
+    final clase = claseCerradaConReserva(clases, reservas, now);
+    if (clase == null) {
+      return {
+        'success': false,
+        'message':
+            'No hay ninguna clase abierta para registrar tu asistencia. Puedes '
+            'escanear desde 15 minutos antes y hasta 20 minutos después de que '
+            'termine.',
+        'action': 'no_active_class',
+      };
+    }
+
+    final reserva = reservas[clase.id]!;
+    final datos = {
+      'success': true,
+      'classTime': clase.time,
+      'classType': clase.type,
+    };
+    if (reserva.status == BookingStatus.attended) {
+      return {
+        ...datos,
+        'action': 'already_attended',
+        'message':
+            'Tu asistencia a ${clase.type} de las ${clase.time} ya estaba registrada',
+      };
+    }
+    if (reserva.status == BookingStatus.confirmed) {
+      await _firestore.collection('bookings').doc(reserva.id).update({
+        'status': BookingStatus.noShow.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    return {
+      ...datos,
+      'action': reserva.status == BookingStatus.confirmed
+          ? 'marked_no_show'
+          : 'already_no_show',
+      'message':
+          'El plazo para confirmar ${clase.type} de las ${clase.time} ya cerró. '
+          'Si fuiste, pídele al Kru que la corrija.',
+    };
   }
 
   /// Obtiene el mensaje de bloqueo según el estado de membresía

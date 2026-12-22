@@ -191,7 +191,7 @@ class QrRuleCard extends StatelessWidget {
   }
 }
 
-/// Las dos reglas del check-in (0–20 min y +20 min).
+/// Las dos reglas del check-in: a tiempo y tarde.
 class QrRules extends StatelessWidget {
   const QrRules({super.key});
 
@@ -200,17 +200,17 @@ class QrRules extends StatelessWidget {
     return const Column(
       children: [
         QrRuleCard(
-          rango: '0–20 MIN',
+          rango: 'A TIEMPO',
           color: _verde,
           titulo: 'Asistencia registrada',
-          detalle: 'Si escaneas en los primeros 20 minutos de la clase.',
+          detalle: 'Escanea hasta 20 minutos después de que termine la clase.',
         ),
         SizedBox(height: 10),
         QrRuleCard(
-          rango: '+20 MIN',
+          rango: 'TARDE',
           color: _ambar,
-          titulo: 'Se toma como no asistida',
-          detalle: 'Pasado ese tiempo la clase queda como no asistida.',
+          titulo: 'Queda como no asistida',
+          detalle: 'Si fuiste y se te pasó, pídele al Kru que la corrija.',
         ),
       ],
     );

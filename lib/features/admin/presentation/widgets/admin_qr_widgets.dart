@@ -142,7 +142,7 @@ class AdminQrClassChips extends StatelessWidget {
   }
 }
 
-/// Regla de los 20 minutos resumida en una línea.
+/// Hasta cuándo se puede escanear, en una línea.
 class AdminQrRuleNote extends StatelessWidget {
   const AdminQrRuleNote({super.key});
 
@@ -173,15 +173,14 @@ class AdminQrRuleNote extends StatelessWidget {
                 ),
                 children: const [
                   TextSpan(
-                    text: 'Ventana de 20 minutos: ',
+                    text: 'Hasta 20 minutos después de la clase: ',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   TextSpan(
-                    text:
-                        'el alumno que escanea después queda como no asistido.',
+                    text: 'quien no confirme a tiempo queda como no asistido.',
                   ),
                 ],
               ),

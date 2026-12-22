@@ -5,14 +5,15 @@ import 'package:ayutthaya_camp/features/admin/presentation/viewmodels/admin_clas
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
 
+import 'admin_clases_agregar_sheet.dart';
 import 'admin_clases_dialogs.dart';
 import 'admin_clases_logic.dart';
 import 'admin_clases_widgets.dart';
 
 /// Una clase del día: fila compacta (terminada / próxima / suspendida) o
 /// tarjeta grande (en curso o expandida). Concentra las reservas en vivo y
-/// las acciones: suspender, rehabilitar, aprobar/rechazar asistencia y
-/// confirmar a todos.
+/// las acciones: suspender, rehabilitar, marcar asistencia, confirmar a todos
+/// y agregar a un alumno.
 class AdminClaseTile extends StatefulWidget {
   final ClassSchedule schedule;
   final AdminClasesViewModel viewModel;
@@ -109,23 +110,47 @@ class _AdminClaseTileState extends State<AdminClaseTile> {
     }
   }
 
-  /// Registra la decisión definitiva de asistencia de un alumno.
+  /// Marca la asistencia de un alumno. Se puede cambiar cuando se quiera.
   Future<void> _decidir(Booking booking, {required bool asistio}) async {
     try {
-      switch (adminAccionDeDecision(booking.status, asistio: asistio)) {
-        case AdminAccionAsistencia.marcarAsistencia:
-          await widget.viewModel.markAttendance(booking.id!);
-        case AdminAccionAsistencia.rechazarConfirmacion:
-          await widget.viewModel.rejectAttendance(booking.id!);
-        case AdminAccionAsistencia.marcarNoShow:
-          await widget.viewModel.markNoShow(booking.id!);
-      }
+      asistio
+          ? await widget.viewModel.markAttendance(booking.id!)
+          : await widget.viewModel.markNoShow(booking.id!);
     } catch (e) {
       _snack('Error: $e', Colors.red);
     }
   }
 
-  /// Confirma como asistidos a todos los alumnos sin decisión (definitivo).
+  /// Agrega como asistido a un alumno registrado que fue sin reservar.
+  Future<void> _agregar(List<Booking> bookings) async {
+    final vigentes = {
+      for (final b in bookings)
+        if (b.status != BookingStatus.cancelled) b.userId,
+    };
+    final alumno = await showAdminAgregarAlumnoSheet(
+      context,
+      hora: _hora,
+      alumnos: widget.viewModel.getAlumnos().then(
+        (todos) => todos.where((a) => !vigentes.contains(a.id)).toList(),
+      ),
+    );
+    if (alumno == null) return;
+
+    try {
+      final cancelada = bookings
+          .where((b) => b.userId == alumno.id)
+          .firstOrNull;
+      cancelada != null
+          ? await widget.viewModel.markAttendance(cancelada.id!)
+          : await widget.viewModel.addAttendee(widget.schedule, alumno);
+      _snack('${alumno.name} quedó como asistido', Colors.green);
+    } catch (e) {
+      debugPrint('❌ Error agregando alumno: $e');
+      _snack('No se pudo agregar. Inténtalo de nuevo.', Colors.red);
+    }
+  }
+
+  /// Confirma como asistidos a todos los alumnos sin marcar.
   Future<void> _confirmarTodos(List<Booking> bookings) async {
     final ok = await showAdminConfirmarTodosDialog(context);
     if (!ok) return;
@@ -173,6 +198,12 @@ class _AdminClaseTileState extends State<AdminClaseTile> {
                     onDecidir: (b, {required asistio}) =>
                         _decidir(b, asistio: asistio),
                     onConfirmarTodos: () => _confirmarTodos(bookings),
+                    // Solo tiene sentido si la clase ya se está dictando.
+                    onAgregar:
+                        estado == AdminClaseEstado.enCurso ||
+                            estado == AdminClaseEstado.completada
+                        ? () => _agregar(bookings)
+                        : null,
                   )
                 : null,
           );

@@ -66,7 +66,6 @@ class _CountChip extends StatelessWidget {
 }
 
 IconData _iconoDe(AdminAlertaTipo tipo) => switch (tipo) {
-  AdminAlertaTipo.asistenciasPorAprobar => Icons.fact_check_outlined,
   AdminAlertaTipo.pagosPendientes => Icons.payments_outlined,
   AdminAlertaTipo.alumnosPorAprobar => Icons.person_add_alt_1_outlined,
   AdminAlertaTipo.membresiasPorVencer => Icons.event_busy_outlined,

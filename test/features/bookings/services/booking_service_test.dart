@@ -454,65 +454,148 @@ void main() {
     });
   });
 
-  group('BookingService - Flujo de aprobación de asistencia', () {
-    late FakeFirebaseFirestore fakeFirestore;
-    late BookingService bookingService;
-    late String bookingId;
+  group('BookingService - Asistencia', () {
+    // Lunes laboral: 07:00 (primera, 60 min), 18:30 y 20:00 (90 min).
+    final lunes = DateTime(2026, 12, 21);
+    DateTime aLas(int h, int m) => DateTime(2026, 12, 21, h, m);
+    late FakeFirebaseFirestore db;
+    late BookingService service;
 
     setUp(() async {
-      fakeFirestore = FakeFirebaseFirestore();
-      bookingService = BookingService(firestore: fakeFirestore);
-
-      final ref = await fakeFirestore.collection('bookings').add({
-        'userId': 'user_1',
-        'userName': 'Test User',
-        'userEmail': 'test@test.com',
-        'scheduleId': 'schedule_1',
-        'scheduleTime': '07:00',
-        'scheduleType': 'Muay Thai',
-        'instructor': 'Francisco',
-        'classDate': Timestamp.fromDate(DateTime.now()),
-        'status': BookingStatus.confirmed.name,
-        'userConfirmedAttendance': false,
-        'createdAt': Timestamp.fromDate(DateTime.now()),
-      });
-      bookingId = ref.id;
+      db = FakeFirebaseFirestore();
+      service = BookingService(firestore: db);
+      for (final hora in ['07:00', '18:30', '20:00']) {
+        await db.collection('class_schedules').doc(hora).set({
+          'time': hora,
+          'type': 'Muay Thai',
+          'instructor': 'Felipe Román',
+          'capacity': 30,
+          'daysOfWeek': [1, 2, 3, 4, 5],
+          'active': true,
+        });
+      }
     });
 
-    test('confirmAttendance deja la reserva en pendingApproval '
-        '(no attended) con el flag activo', () async {
-      await bookingService.confirmAttendance(bookingId);
+    Future<void> reserva(
+      String id,
+      String horario, {
+      String status = 'confirmed',
+      String? attendedBy,
+    }) => db.collection('bookings').doc(id).set({
+      'userId': 'u1',
+      'userName': 'Diego',
+      'userEmail': 'd@a.cl',
+      'scheduleId': horario,
+      'scheduleTime': horario,
+      'scheduleType': 'Muay Thai',
+      'instructor': 'Felipe Román',
+      'classDate': Timestamp.fromDate(lunes),
+      'status': status,
+      'attendedBy': attendedBy,
+      'userConfirmedAttendance': false,
+      'createdAt': Timestamp.fromDate(lunes),
+    });
 
-      final doc = await fakeFirestore
-          .collection('bookings')
-          .doc(bookingId)
-          .get();
-      final data = doc.data()!;
+    Future<Map<String, dynamic>> leer(String id) async =>
+        (await db.collection('bookings').doc(id).get()).data()!;
 
-      // Con AppFlags.attendanceApprovalFlow == true la confirmación del
-      // alumno NO marca asistencia directa: queda esperando al admin.
-      expect(data['status'], BookingStatus.pendingApproval.name);
-      expect(data['userConfirmedAttendance'], true);
-      expect(data['attendanceConfirmedAt'], isNotNull);
-      expect(data['attendedAt'], isNull);
+    Future<Object?> escanear(DateTime ahora) async =>
+        (await service.processQRCheckIn(
+          userId: 'u1',
+          userName: 'Diego',
+          userEmail: 'd@a.cl',
+          ahora: ahora,
+        ))['action'];
+
+    test(
+      'confirmar deja la clase asistida y registra que fue por la app',
+      () async {
+        await reserva('b', '20:00');
+        await service.confirmAttendance('b');
+        final data = await leer('b');
+        expect(data['status'], 'attended');
+        expect(data['attendedVia'], AttendedVia.app);
+        expect(data['attendedAt'], isNotNull);
+        expect(data['userConfirmedAttendance'], isTrue);
+      },
+    );
+
+    test('confirmar no pisa lo que marcó el Kru', () async {
+      await reserva('b', '20:00', status: 'noShow', attendedBy: 'admin');
+      await expectLater(service.confirmAttendance('b'), throwsException);
+      expect((await leer('b'))['status'], 'noShow');
+    });
+
+    test('QR: vale hasta 20 min después de que termina la clase', () async {
+      await reserva('b', '20:00');
+      expect(await escanear(aLas(21, 49)), 'marked_attended');
+      final data = await leer('b');
+      expect(data['status'], 'attended');
+      expect(data['attendedVia'], AttendedVia.qr);
+    });
+
+    test('QR: pasado el plazo queda como no asistida', () async {
+      await reserva('b', '20:00');
+      expect(await escanear(aLas(21, 50)), 'marked_no_show');
+      expect((await leer('b'))['status'], 'noShow');
+      expect(await escanear(aLas(21, 55)), 'already_no_show');
+    });
+
+    test('QR: la primera clase del día dura 60 minutos', () async {
+      await reserva('b', '07:00');
+      expect(await escanear(aLas(8, 19)), 'marked_attended');
+    });
+
+    test('QR: con dos clases abiertas registra la reservada', () async {
+      // 19:50: la de 18:30 cierra a las 20:20 y la de 20:00 abrió a las 19:45.
+      await reserva('b', '18:30');
+      expect(await escanear(aLas(19, 50)), 'marked_attended');
+      expect((await leer('b'))['status'], 'attended');
+    });
+
+    test('QR: escanear dos veces no suma la clase siguiente', () async {
+      await reserva('b', '18:30');
+      await escanear(aLas(19, 50));
+      expect(await escanear(aLas(19, 51)), 'already_attended');
+      expect((await db.collection('bookings').get()).size, 1);
     });
 
     test(
-      'markAttendance (aprobación admin) marca attended con attendedBy',
+      'QR: sin reserva crea la asistencia en la clase más cercana',
       () async {
-        await bookingService.confirmAttendance(bookingId);
-        await bookingService.markAttendance(bookingId, 'admin_1');
-
-        final doc = await fakeFirestore
-            .collection('bookings')
-            .doc(bookingId)
-            .get();
-        final data = doc.data()!;
-
-        expect(data['status'], BookingStatus.attended.name);
-        expect(data['attendedBy'], 'admin_1');
-        expect(data['attendedAt'], isNotNull);
+        expect(await escanear(aLas(19, 55)), 'created_and_attended');
+        final docs = (await db.collection('bookings').get()).docs;
+        expect(docs.single.data()['scheduleId'], '20:00');
+        expect(docs.single.data()['attendedVia'], AttendedVia.qr);
       },
     );
+
+    test('QR: respeta la no asistencia marcada por el Kru', () async {
+      await reserva('b', '20:00', status: 'noShow', attendedBy: 'admin');
+      expect(await escanear(aLas(20, 30)), 'already_no_show');
+      expect((await leer('b'))['status'], 'noShow');
+    });
+
+    test('QR: sin clase abierta ni reserva no registra nada', () async {
+      expect(await escanear(aLas(12, 0)), 'no_active_class');
+      expect((await db.collection('bookings').get()).docs, isEmpty);
+    });
+
+    test('QR: una reserva cancelada no pasa a no asistida', () async {
+      await reserva('b', '20:00', status: 'cancelled');
+      expect(await escanear(aLas(22, 0)), 'no_active_class');
+      expect((await leer('b'))['status'], 'cancelled');
+    });
+
+    test('QR: una clase suspendida no recibe check-in', () async {
+      await reserva('b', '20:00');
+      await db.collection('schedule_overrides').doc('20:00_2026-12-21').set({
+        'scheduleId': '20:00',
+        'dateKey': '2026-12-21',
+        'disabled': true,
+      });
+      expect(await escanear(aLas(20, 30)), 'no_active_class');
+      expect((await leer('b'))['status'], 'confirmed');
+    });
   });
 }

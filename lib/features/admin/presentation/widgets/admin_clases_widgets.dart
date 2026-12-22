@@ -389,7 +389,6 @@ class AdminClaseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final suspendida = estado == AdminClaseEstado.suspendida;
     final proxima = estado == AdminClaseEstado.proxima;
-    final porAprobar = conteo.porAprobar;
     final barra = switch (estado) {
       AdminClaseEstado.completada => DashColors.green,
       AdminClaseEstado.proxima => DashColors.orange,
@@ -399,7 +398,7 @@ class AdminClaseRow extends StatelessWidget {
 
     final contenido = Row(
       children: [
-        _Indicador(estado: estado, hayPorAprobar: porAprobar > 0),
+        _Indicador(estado: estado),
         const SizedBox(width: 12),
         SizedBox(
           width: 60,
@@ -443,14 +442,10 @@ class AdminClaseRow extends StatelessWidget {
               ),
               const SizedBox(height: 1),
               Text(
-                porAprobar > 0 ? '$porAprobar por aprobar' : instructor,
+                instructor,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: porAprobar > 0 ? DashColors.amber : DashColors.muted,
-                  fontWeight: porAprobar > 0 ? FontWeight.w700 : null,
-                ),
+                style: TextStyle(fontSize: 12, color: DashColors.muted),
               ),
             ],
           ),
@@ -540,33 +535,20 @@ class AdminClaseRow extends StatelessWidget {
 }
 
 /// Círculo de 24 px a la izquierda de la fila: check verde (completada),
-/// reloj (próxima), bloqueo (suspendida) o reloj de arena si hay
-/// confirmaciones por aprobar.
+/// reloj (próxima) o bloqueo (suspendida).
 class _Indicador extends StatelessWidget {
   final AdminClaseEstado estado;
-  final bool hayPorAprobar;
 
-  const _Indicador({required this.estado, required this.hayPorAprobar});
+  const _Indicador({required this.estado});
 
   @override
   Widget build(BuildContext context) {
-    final (IconData icono, Color color) = hayPorAprobar
-        ? (Icons.hourglass_top_rounded, DashColors.amber)
-        : switch (estado) {
-            AdminClaseEstado.completada => (
-              Icons.check_rounded,
-              DashColors.green,
-            ),
-            AdminClaseEstado.enCurso => (
-              Icons.play_arrow_rounded,
-              DashColors.amber,
-            ),
-            AdminClaseEstado.proxima => (Icons.schedule_rounded, _azulProxima),
-            AdminClaseEstado.suspendida => (
-              Icons.event_busy_rounded,
-              DashColors.red,
-            ),
-          };
+    final (IconData icono, Color color) = switch (estado) {
+      AdminClaseEstado.completada => (Icons.check_rounded, DashColors.green),
+      AdminClaseEstado.enCurso => (Icons.play_arrow_rounded, DashColors.amber),
+      AdminClaseEstado.proxima => (Icons.schedule_rounded, _azulProxima),
+      AdminClaseEstado.suspendida => (Icons.event_busy_rounded, DashColors.red),
+    };
     return Container(
       width: 24,
       height: 24,
@@ -735,10 +717,6 @@ class AdminClaseCard extends StatelessWidget {
                         style: TextStyle(fontSize: 13, color: DashColors.muted),
                       ),
                     ),
-                    if (conteo.porAprobar > 0) ...[
-                      const SizedBox(width: 8),
-                      _PildoraPorAprobar(cantidad: conteo.porAprobar),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -803,31 +781,6 @@ class AdminClaseCard extends StatelessWidget {
             lista!,
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _PildoraPorAprobar extends StatelessWidget {
-  final int cantidad;
-
-  const _PildoraPorAprobar({required this.cantidad});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: DashColors.amber.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        '$cantidad por aprobar',
-        style: const TextStyle(
-          color: DashColors.amber,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-        ),
       ),
     );
   }
@@ -962,18 +915,20 @@ class _BotonAccion extends StatelessWidget {
 // Lista de alumnos
 // ---------------------------------------------------------------------------
 
-/// Alumnos inscritos con sus acciones (confirmar / rechazar asistencia) y el
-/// botón "Confirmar todos".
+/// Alumnos de la clase con su marca de asistencia (se puede cambiar cuando se
+/// quiera), "Confirmar todos" y, si [onAgregar] no es null, "Agregar alumno".
 class AdminAlumnosLista extends StatelessWidget {
   final List<Booking> bookings;
   final void Function(Booking booking, {required bool asistio}) onDecidir;
   final VoidCallback onConfirmarTodos;
+  final VoidCallback? onAgregar;
 
   const AdminAlumnosLista({
     super.key,
     required this.bookings,
     required this.onDecidir,
     required this.onConfirmarTodos,
+    this.onAgregar,
   });
 
   @override
@@ -1017,6 +972,14 @@ class AdminAlumnosLista extends StatelessWidget {
             label: 'Confirmar todos (asistieron)',
             onTap: onConfirmarTodos,
             variante: _VarianteBoton.contornoVerde,
+          ),
+        ],
+        if (onAgregar != null) ...[
+          const SizedBox(height: 8),
+          _BotonAccion(
+            label: 'Agregar alumno',
+            onTap: onAgregar!,
+            variante: _VarianteBoton.neutro,
           ),
         ],
       ],
@@ -1087,57 +1050,54 @@ class AdminAlumnoFila extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (e.detalle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    e.detalle!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: e.colorDetalle,
-                      height: 1.2,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  e.detalle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: e.colorDetalle,
+                    height: 1.2,
                   ),
-                ],
+                ),
               ],
             ),
           ),
-          if (e.decidido)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(e.icono, size: 22, color: e.colorIcono),
-            )
-          else ...[
-            _BotonCircular(
-              icon: Icons.check_rounded,
-              color: DashColors.green,
-              tooltip: 'Confirmar (asistió)',
-              onTap: onAsistio,
-            ),
+          _BotonCircular(
+            icon: Icons.check_rounded,
+            color: DashColors.green,
+            tooltip: 'Marcar que asistió',
+            activo: e.asistio == true,
+            onTap: onAsistio,
+          ),
+          if (booking.status != BookingStatus.cancelled)
             _BotonCircular(
               icon: Icons.close_rounded,
               color: DashColors.red,
-              tooltip: 'Rechazar (no asistió)',
+              tooltip: 'Marcar que no asistió',
+              activo: e.asistio == false,
               onTap: onNoAsistio,
             ),
-          ],
         ],
       ),
     );
   }
 }
 
+/// Botón de marca: relleno cuando es la marca vigente.
 class _BotonCircular extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String tooltip;
+  final bool activo;
   final VoidCallback onTap;
 
   const _BotonCircular({
     required this.icon,
     required this.color,
     required this.tooltip,
+    required this.activo,
     required this.onTap,
   });
 
@@ -1147,7 +1107,7 @@ class _BotonCircular extends StatelessWidget {
       message: tooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: activo ? null : onTap,
         child: SizedBox(
           width: 44,
           height: 44,
@@ -1157,10 +1117,10 @@ class _BotonCircular extends StatelessWidget {
               height: 34,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color.withValues(alpha: 0.16),
+                color: activo ? color : color.withValues(alpha: 0.12),
                 border: Border.all(color: color.withValues(alpha: 0.4)),
               ),
-              child: Icon(icon, size: 20, color: color),
+              child: Icon(icon, size: 20, color: activo ? Colors.white : color),
             ),
           ),
         ),

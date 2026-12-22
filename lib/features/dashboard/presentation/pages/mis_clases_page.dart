@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/config/app_constants.dart';
 import '../../../../core/services/chilean_holidays.dart';
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
@@ -109,11 +108,7 @@ class _MisClasesPageState extends State<MisClasesPage> {
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            AppFlags.attendanceApprovalFlow
-                ? 'Confirmación enviada: queda pendiente de aprobación del admin'
-                : 'Asistencia confirmada',
-          ),
+          content: Text('Asistencia confirmada'),
           backgroundColor: DashColors.green,
         ),
       );

@@ -102,8 +102,8 @@ void main() {
       );
 
       test('missedConfirmationWindow: cerrada tras término + gracia '
-          '(90 + 15 min para clase normal)', () {
-        // Clase de las 10:00 de ayer: ventana cerró a las 11:45 de ayer.
+          '(90 + 20 min para clase normal)', () {
+        // Clase de las 10:00 de ayer: ventana cerró a las 11:50 de ayer.
         final ayer = DateTime.now().subtract(const Duration(days: 1));
         final pastBooking = testBooking.copyWith(
           classDate: DateTime(ayer.year, ayer.month, ayer.day),

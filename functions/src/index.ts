@@ -51,6 +51,11 @@ export {
 } from "./functions/notifications";
 
 // ============================================================================
+// ASISTENCIA (recordatorio al terminar la clase y cierre automático)
+// ============================================================================
+export {closeAttendance} from "./functions/attendance";
+
+// ============================================================================
 // NOTIFICACIONES A ADMINS (server-side: las reglas impiden que un alumno
 // lea `users`, por eso el fan-out no puede hacerse desde el cliente)
 // ============================================================================

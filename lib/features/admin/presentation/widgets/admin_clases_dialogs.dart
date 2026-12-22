@@ -168,8 +168,7 @@ Future<bool> showAdminRehabilitarDialog(
   return ok == true;
 }
 
-/// Confirma marcar como asistidos a todos los alumnos sin decisión. La
-/// acción es definitiva.
+/// Confirma marcar como asistidos a todos los alumnos sin marcar.
 Future<bool> showAdminConfirmarTodosDialog(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
@@ -178,9 +177,8 @@ Future<bool> showAdminConfirmarTodosDialog(BuildContext context) async {
       shape: _formaDialogo,
       title: Text('¿Confirmar a todos?', style: _tituloDialogo),
       content: const Text(
-        'Todos los alumnos sin decisión quedarán '
-        'como asistidos. Esta acción no se puede '
-        'deshacer.',
+        'Todos los alumnos sin marcar quedarán como asistidos. '
+        'Después puedes corregir a cada uno.',
         style: _cuerpoDialogo,
       ),
       actions: [

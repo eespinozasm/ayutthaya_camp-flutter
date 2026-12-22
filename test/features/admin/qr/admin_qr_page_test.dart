@@ -90,7 +90,10 @@ void main() {
 
     expect(find.text('PANTALLA COMPLETA'), findsOneWidget);
     expect(find.text('IMPRIMIR'), findsOneWidget);
-    expect(find.textContaining('Ventana de 20 minutos'), findsOneWidget);
+    expect(
+      find.textContaining('Hasta 20 minutos después de la clase'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -134,7 +137,10 @@ void main() {
 
     expect(find.text('CLASES DE HOY'), findsNothing);
     // La regla de 20 minutos se muestra igual.
-    expect(find.textContaining('Ventana de 20 minutos'), findsOneWidget);
+    expect(
+      find.textContaining('Hasta 20 minutos después de la clase'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('"Pantalla completa" abre el diálogo blanco con el QR', (

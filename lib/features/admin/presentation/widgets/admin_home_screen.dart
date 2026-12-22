@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
+import 'package:ayutthaya_camp/features/onboarding/onboarding_tours.dart';
 import 'admin_home_alerts.dart';
 import 'admin_home_classes_rail.dart';
 import 'admin_home_header.dart';
@@ -106,8 +108,14 @@ class _Content extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AdminHomeHero(data: data),
-                  AdminHomeAlerts(alertas: alertas, onTap: onNavigate),
+                  TourTarget(
+                    id: TourIds.adminResumen,
+                    child: AdminHomeHero(data: data),
+                  ),
+                  TourTarget(
+                    id: TourIds.adminAlertas,
+                    child: AdminHomeAlerts(alertas: alertas, onTap: onNavigate),
+                  ),
                 ],
               ),
             ),

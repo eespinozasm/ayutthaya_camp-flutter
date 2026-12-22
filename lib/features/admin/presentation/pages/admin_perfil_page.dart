@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import 'package:ayutthaya_camp/features/announcements/presentation/pages/admin_announcements_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
@@ -35,6 +36,7 @@ class AdminPerfilPage extends StatelessWidget {
         onVerComoAlumno: authVM.canSwitchView
             ? () => cambiarVista(context, comoAlumno: true)
             : null,
+        onRepetirRecorrido: () => TourHost.maybeOf(context)?.iniciar(),
         onLogout: () async {
           await authVM.logout();
           if (context.mounted) {

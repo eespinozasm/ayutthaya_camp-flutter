@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/feature_flags.dart';
 import '../../../../core/ui/dash_nav.dart';
 import '../../../../core/ui/dash_style.dart';
+import '../../../onboarding/onboarding_host.dart';
+import '../../../onboarding/onboarding_tours.dart';
 import 'dashboard_page.dart';
 import 'agendar_page.dart';
 import 'mis_clases_page.dart';
@@ -13,12 +15,14 @@ class _NavTab {
   final String id;
   final IconData icon;
   final String label;
+  final String? tourId;
   final WidgetBuilder pageBuilder;
 
   const _NavTab({
     required this.id,
     required this.icon,
     required this.label,
+    this.tourId,
     required this.pageBuilder,
   });
 }
@@ -54,6 +58,7 @@ class _MainNavBarState extends State<MainNavBar> {
           id: 'agendar',
           icon: Icons.calendar_month_rounded,
           label: 'Agendar',
+          tourId: TourIds.agendar,
           pageBuilder: (_) => const AgendarPage(),
         ),
       if (FeatureFlags.showMisClasesTab)
@@ -61,6 +66,7 @@ class _MainNavBarState extends State<MainNavBar> {
           id: 'mis_clases',
           icon: Icons.fitness_center,
           label: 'Mis Clases',
+          tourId: TourIds.misClases,
           pageBuilder: (_) => const MisClasesPage(),
         ),
       if (FeatureFlags.showPagosTab)
@@ -99,7 +105,8 @@ class _MainNavBarState extends State<MainNavBar> {
     final currentPage = tabs[selectedIndex].pageBuilder(context);
 
     final items = [
-      for (final tab in tabs) DashNavEntry(icon: tab.icon, label: tab.label),
+      for (final tab in tabs)
+        DashNavEntry(icon: tab.icon, label: tab.label, tourId: tab.tourId),
     ];
     // En web no hay check-in QR (ver FeatureFlags). El escáner no es una
     // pestaña sino una acción: va al centro de la fila.
@@ -109,20 +116,25 @@ class _MainNavBarState extends State<MainNavBar> {
         DashNavEntry(
           icon: Icons.qr_code_scanner_rounded,
           label: 'Escanear',
+          tourId: TourIds.escanear,
           onTap: _onQRPressed,
         ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: DashColors.bg,
-      // El contenido pasa por detrás de la isla flotante.
-      extendBody: true,
-      body: currentPage,
-      bottomNavigationBar: DashFloatingNav(
-        items: items,
-        selectedIndex: selectedIndex,
-        onSelect: (index) => setState(() => _selectedIndex = index),
+    return OnboardingHost(
+      tour: OnboardingTour.alumno,
+      irAlInicio: () => _selectTabById('inicio'),
+      child: Scaffold(
+        backgroundColor: DashColors.bg,
+        // El contenido pasa por detrás de la isla flotante.
+        extendBody: true,
+        body: currentPage,
+        bottomNavigationBar: DashFloatingNav(
+          items: items,
+          selectedIndex: selectedIndex,
+          onSelect: (index) => setState(() => _selectedIndex = index),
+        ),
       ),
     );
   }

@@ -686,6 +686,7 @@ class PerfilView extends StatelessWidget {
   final VoidCallback onEditAddress;
   final VoidCallback onChangePassword;
   final VoidCallback onSave;
+  final VoidCallback onRepetirRecorrido;
 
   /// Null si la cuenta es solo de alumno.
   final VoidCallback? onVolverAdmin;
@@ -716,6 +717,7 @@ class PerfilView extends StatelessWidget {
     required this.onEditAddress,
     required this.onChangePassword,
     required this.onSave,
+    required this.onRepetirRecorrido,
     this.onVolverAdmin,
     required this.onLogout,
     required this.onDeleteAccount,
@@ -799,6 +801,17 @@ class PerfilView extends StatelessWidget {
                                   label: 'Guardar cambios',
                                   onPressed: onSave,
                                   loading: saving,
+                                ),
+                                const DashSectionHeader(
+                                  'Ajustes',
+                                  padding: EdgeInsets.fromLTRB(2, 22, 2, 9),
+                                ),
+                                PerfilActionRow(
+                                  icon: Icons.explore_outlined,
+                                  color: DashColors.orange,
+                                  title: 'Repetir recorrido',
+                                  subtitle: 'Vuelve a ver cómo usar la app',
+                                  onTap: onRepetirRecorrido,
                                 ),
                                 const SizedBox(height: 6),
                                 PerfilFooterActions(

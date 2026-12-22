@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import 'coach_tour.dart';
 import 'dash_components.dart';
 import 'dash_style.dart';
 
@@ -13,7 +14,15 @@ class DashNavEntry {
   final String label;
   final VoidCallback? onTap;
 
-  const DashNavEntry({required this.icon, required this.label, this.onTap});
+  /// `id` con que el recorrido guiado ilumina este ítem.
+  final String? tourId;
+
+  const DashNavEntry({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.tourId,
+  });
 }
 
 /// Barra inferior flotante ("isla"): píldora suelta del borde con desenfoque
@@ -53,14 +62,16 @@ class DashFloatingNav extends StatelessWidget {
     for (final item in items) {
       final accion = item.onTap;
       final indice = accion == null ? destino++ : -1;
+      final tourId = item.tourId;
+      final boton = DashNavItem(
+        icon: item.icon,
+        label: item.label,
+        selected: accion == null && indice == selectedIndex,
+        onTap: accion ?? () => onSelect(indice),
+      );
       slots.add(
         Expanded(
-          child: DashNavItem(
-            icon: item.icon,
-            label: item.label,
-            selected: accion == null && indice == selectedIndex,
-            onTap: accion ?? () => onSelect(indice),
-          ),
+          child: tourId == null ? boton : TourTarget(id: tourId, child: boton),
         ),
       );
     }

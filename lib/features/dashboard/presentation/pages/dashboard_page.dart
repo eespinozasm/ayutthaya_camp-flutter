@@ -12,8 +12,10 @@ import '../../../../core/services/chilean_holidays.dart';
 import '../../../announcements/presentation/widgets/announcements_banner.dart';
 import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
 import '../../../notifications/presentation/alumno_notificaciones.dart';
+import '../../../onboarding/onboarding_tours.dart';
 import '../../domain/dashboard_logic.dart';
 import '../widgets/class_summary_card.dart';
+import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import '../widgets/mini_camino_card.dart';
 import '../widgets/next_class_hero.dart';
@@ -196,10 +198,16 @@ class _DashboardPageState extends State<DashboardPage> {
             const SizedBox(width: 8),
           ],
           if (uid != null) ...[
-            AlumnoNotificacionesBell(uid: uid),
+            TourTarget(
+              id: TourIds.campana,
+              child: AlumnoNotificacionesBell(uid: uid),
+            ),
             const SizedBox(width: 4),
           ],
-          _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
+          TourTarget(
+            id: TourIds.perfil,
+            child: _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
+          ),
           const SizedBox(width: 20),
         ],
       ),
@@ -254,16 +262,22 @@ class _DashboardPageState extends State<DashboardPage> {
                     const SizedBox(height: 14),
 
                     // RESUMEN DE CLASES
-                    ClassSummaryCard(
-                      asistidas: asistidas,
-                      agendadas: agendadas,
-                      noAsistidas: noAsistidas,
-                      onVerHistorial: widget.onNavigateToMisClases,
+                    TourTarget(
+                      id: TourIds.resumenClases,
+                      child: ClassSummaryCard(
+                        asistidas: asistidas,
+                        agendadas: agendadas,
+                        noAsistidas: noAsistidas,
+                        onVerHistorial: widget.onNavigateToMisClases,
+                      ),
                     ),
                     const SizedBox(height: 14),
 
                     // MI CAMINO (rango, progreso y racha)
-                    MiniCaminoCard(onTap: _abrirPerfil),
+                    TourTarget(
+                      id: TourIds.miCamino,
+                      child: MiniCaminoCard(onTap: _abrirPerfil),
+                    ),
 
                     // ÚLTIMOS 3 PAGOS (oculto en Fase 1 de acceso libre)
                     if (!AppFlags.freeAccessPhase) ...[
@@ -283,10 +297,13 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  void _abrirPerfil() {
-    Navigator.of(
+  Future<void> _abrirPerfil() async {
+    final repetirRecorrido = await Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => const PerfilPage()));
+    ).push<bool>(MaterialPageRoute(builder: (_) => const PerfilPage()));
+    if (repetirRecorrido == true && mounted) {
+      TourHost.maybeOf(context)?.iniciar();
+    }
   }
 }
 
@@ -984,18 +1001,21 @@ class _AgendaSectionState extends State<_AgendaSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NextClassHero(
-              booking: mostrar,
-              esHoy: destacada != null,
-              esPrimeraClaseDelDia: mostrar == null
-                  ? false
-                  : AttendanceWindow.esPrimeraClaseDelDia(
-                      mostrar.scheduleTime,
-                      widget.horariosHoy,
-                    ),
-              primeraVez: widget.primeraVez,
-              onConfirm: () => _confirmar(mostrar!),
-              onAgendar: widget.onAgendar,
+            TourTarget(
+              id: TourIds.proximaClase,
+              child: NextClassHero(
+                booking: mostrar,
+                esHoy: destacada != null,
+                esPrimeraClaseDelDia: mostrar == null
+                    ? false
+                    : AttendanceWindow.esPrimeraClaseDelDia(
+                        mostrar.scheduleTime,
+                        widget.horariosHoy,
+                      ),
+                primeraVez: widget.primeraVez,
+                onConfirm: () => _confirmar(mostrar!),
+                onAgendar: widget.onAgendar,
+              ),
             ),
             if (agenda.resto.isNotEmpty) ...[
               const SizedBox(height: 14),

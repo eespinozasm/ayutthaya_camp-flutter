@@ -17,6 +17,7 @@ class AdminPerfilView extends StatelessWidget {
 
   /// Null si la cuenta es solo de admin.
   final VoidCallback? onVerComoAlumno;
+  final VoidCallback onRepetirRecorrido;
 
   /// Se invoca solo cuando el admin confirma en la hoja "Cerrar sesión".
   final Future<void> Function() onLogout;
@@ -29,6 +30,7 @@ class AdminPerfilView extends StatelessWidget {
     required this.onCodigoQr,
     required this.onCrearAdmin,
     this.onVerComoAlumno,
+    required this.onRepetirRecorrido,
     required this.onLogout,
   });
 
@@ -89,6 +91,14 @@ class AdminPerfilView extends StatelessWidget {
                       title: 'Crear administrador',
                       subtitle: 'Cuenta con contraseña temporal',
                       onTap: onCrearAdmin,
+                    ),
+                    const DashSectionHeader('Ajustes'),
+                    _AccessRow(
+                      icon: Icons.explore_outlined,
+                      color: DashColors.orange,
+                      title: 'Repetir recorrido',
+                      subtitle: 'Vuelve a ver cómo usar el panel',
+                      onTap: onRepetirRecorrido,
                     ),
                     const SizedBox(height: 8),
                     _LogoutRow(onLogout: onLogout),

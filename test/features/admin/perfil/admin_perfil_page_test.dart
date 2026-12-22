@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_create_admin_page.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_perfil_page.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/pages/admin_qr_codes_page.dart';
@@ -146,6 +147,47 @@ void main() {
       ),
     );
     expect(find.text('Ver como alumno'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ajustes repite el recorrido desde el inicio', (tester) async {
+    _telefono(tester);
+    var irAlInicio = 0;
+    final host = GlobalKey<TourHostState>();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<AuthViewModel>.value(value: _FakeAuthViewModel(_FakeUser())),
+        ],
+        child: MaterialApp(
+          home: TourHost(
+            key: host,
+            pasos: const [
+              TourStep(objetivo: 'x', titulo: 'Bienvenida', texto: 'Texto'),
+            ],
+            yaVisto: () async => true,
+            alTerminar: ({required saltado}) async {},
+            antesDeRepetir: () => irAlInicio++,
+            child: const Column(
+              children: [
+                TourTarget(id: 'x', child: SizedBox(height: 40, width: 40)),
+                Expanded(child: AdminPerfilPage()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(host.currentState!.activo, isFalse);
+
+    await tester.ensureVisible(find.text('Repetir recorrido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Repetir recorrido'));
+    await tester.pumpAndSettle();
+
+    expect(irAlInicio, 1);
+    expect(find.text('Bienvenida'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

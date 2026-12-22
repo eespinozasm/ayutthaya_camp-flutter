@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/ui/dash_nav.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../onboarding/onboarding_host.dart';
+import '../../../onboarding/onboarding_tours.dart';
 import '../widgets/admin_home_logic.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_alumnos_page.dart';
@@ -15,12 +17,14 @@ class _AdminNavItem {
   final String id;
   final IconData icon;
   final String label;
+  final String? tourId;
   final WidgetBuilder pageBuilder;
 
   const _AdminNavItem({
     required this.id,
     required this.icon,
     required this.label,
+    this.tourId,
     required this.pageBuilder,
   });
 }
@@ -55,6 +59,7 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
         id: 'alumnos',
         icon: Icons.people_outline,
         label: 'Alumnos',
+        tourId: TourIds.adminAlumnos,
         pageBuilder: (_) =>
             AdminAlumnosPage(onNavigateToPagos: _navigateToPagos),
       ),
@@ -69,18 +74,21 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
         id: 'clases',
         icon: Icons.fitness_center,
         label: 'Clases',
+        tourId: TourIds.adminClases,
         pageBuilder: (_) => const AdminClasesPage(),
       ),
       _AdminNavItem(
         id: 'reportes',
         icon: Icons.bar_chart,
         label: 'Reportes',
+        tourId: TourIds.adminReportes,
         pageBuilder: (_) => const AdminReportesPage(),
       ),
       _AdminNavItem(
         id: 'perfil',
         icon: Icons.person_outline,
         label: 'Perfil',
+        tourId: TourIds.adminPerfil,
         pageBuilder: (_) => const AdminPerfilPage(),
       ),
     ];
@@ -112,17 +120,25 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
     final selectedIndex = _selectedIndex.clamp(0, items.length - 1);
     final currentPage = items[selectedIndex].pageBuilder(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
-      extendBody: true,
-      body: SafeArea(bottom: false, child: currentPage),
-      bottomNavigationBar: DashFloatingNav(
-        items: [
-          for (final item in items)
-            DashNavEntry(icon: item.icon, label: item.label),
-        ],
-        selectedIndex: selectedIndex,
-        onSelect: (i) => setState(() => _selectedIndex = i),
+    return OnboardingHost(
+      tour: OnboardingTour.admin,
+      irAlInicio: () => _selectTabById('inicio'),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F0F0F),
+        extendBody: true,
+        body: SafeArea(bottom: false, child: currentPage),
+        bottomNavigationBar: DashFloatingNav(
+          items: [
+            for (final item in items)
+              DashNavEntry(
+                icon: item.icon,
+                label: item.label,
+                tourId: item.tourId,
+              ),
+          ],
+          selectedIndex: selectedIndex,
+          onSelect: (i) => setState(() => _selectedIndex = i),
+        ),
       ),
     );
   }

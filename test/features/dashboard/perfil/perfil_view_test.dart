@@ -27,6 +27,7 @@ class _Acciones {
   int eliminar = 0;
   int refrescos = 0;
   int panel = 0;
+  int recorrido = 0;
 }
 
 void main() {
@@ -87,6 +88,7 @@ void main() {
           onEditAddress: () => acciones.direccion++,
           onChangePassword: () => acciones.password++,
           onSave: () => acciones.guardar++,
+          onRepetirRecorrido: () => acciones.recorrido++,
           onVolverAdmin: tambienAdmin ? () => acciones.panel++ : null,
           onLogout: () => acciones.salir++,
           onDeleteAccount: () => acciones.eliminar++,
@@ -94,6 +96,19 @@ void main() {
       ),
     );
   }
+
+  testWidgets('Ajustes permite repetir el recorrido', (tester) async {
+    _telefono(tester);
+    await tester.pumpWidget(vista());
+    await tester.pump();
+
+    expect(find.text('AJUSTES'), findsOneWidget);
+    await tester.ensureVisible(find.text('Repetir recorrido'));
+    await tester.pump();
+    await tester.tap(find.text('Repetir recorrido'));
+    expect(acciones.recorrido, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('"Volver al panel admin" solo en cuentas con ambas vistas', (
     tester,
@@ -156,8 +171,9 @@ void main() {
     final camino = tester.getTopLeft(find.byType(MiCaminoSection)).dy;
     final datos = tester.getTopLeft(find.text('DATOS PERSONALES')).dy;
     final tarjeta = tester.getTopLeft(find.byType(PerfilDataCard)).dy;
-    final contrasena = tester.getTopLeft(find.byType(PerfilActionRow)).dy;
+    final contrasena = tester.getTopLeft(find.text('Cambiar contraseña')).dy;
     final guardar = tester.getTopLeft(find.text('GUARDAR CAMBIOS')).dy;
+    final ajustes = tester.getTopLeft(find.text('AJUSTES')).dy;
     final pie = tester.getTopLeft(find.byType(PerfilFooterActions)).dy;
 
     expect(identidad, lessThan(camino));
@@ -165,7 +181,8 @@ void main() {
     expect(datos, lessThan(tarjeta));
     expect(tarjeta, lessThan(contrasena));
     expect(contrasena, lessThan(guardar));
-    expect(guardar, lessThan(pie));
+    expect(guardar, lessThan(ajustes));
+    expect(ajustes, lessThan(pie));
   });
 
   testWidgets('sin 375 pt de desbordes con datos largos y todos los estados '

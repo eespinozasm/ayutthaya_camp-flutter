@@ -4,7 +4,7 @@ description: "Gym scheduler project"
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
  
-version: 1.1.0+105
+version: 1.2.0+106
 
 environment:
   sdk: ^3.9.2

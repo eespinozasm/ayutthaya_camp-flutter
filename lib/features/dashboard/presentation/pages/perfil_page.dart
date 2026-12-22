@@ -21,6 +21,7 @@ import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_sh
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_snack.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_widgets.dart';
 
+/// Se cierra con `true` si el alumno pide repetir el recorrido guiado.
 class PerfilPage extends StatefulWidget {
   const PerfilPage({super.key});
 
@@ -417,6 +418,7 @@ class _PerfilPageState extends State<PerfilPage> {
       onEditAddress: _editAddress,
       onChangePassword: _changePassword,
       onSave: _saveChanges,
+      onRepetirRecorrido: () => Navigator.of(context).pop(true),
       onVolverAdmin: auth.canSwitchView
           ? () => cambiarVista(context, comoAlumno: false)
           : null,

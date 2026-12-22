@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
+import 'package:ayutthaya_camp/features/onboarding/onboarding_tours.dart';
 
 /// Encabezado del inicio admin: logo del tigre con aro naranja, fecha, título
 /// y los botones de QR y campana.
@@ -58,12 +60,18 @@ class AdminHomeHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          DashRoundButton(
-            icon: Icons.qr_code_scanner_rounded,
-            tooltip: 'Códigos QR',
-            onTap: onQr,
+          TourTarget(
+            id: TourIds.adminQr,
+            child: DashRoundButton(
+              icon: Icons.qr_code_scanner_rounded,
+              tooltip: 'Códigos QR',
+              onTap: onQr,
+            ),
           ),
-          if (campana != null) ...[const SizedBox(width: 4), campana!],
+          if (campana != null) ...[
+            const SizedBox(width: 4),
+            TourTarget(id: TourIds.adminCampana, child: campana!),
+          ],
         ],
       ),
     );

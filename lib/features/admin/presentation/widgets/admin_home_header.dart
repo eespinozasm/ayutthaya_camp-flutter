@@ -4,19 +4,19 @@ import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
 /// Encabezado del inicio admin: logo del tigre con aro naranja, fecha, título
-/// y los botones de QR y campana (con el contador de alertas).
+/// y los botones de QR y campana.
 class AdminHomeHeader extends StatelessWidget {
   final DateTime now;
-  final int alertCount;
   final VoidCallback? onQr;
-  final VoidCallback? onBell;
+
+  /// Campana de notificaciones; si es null no se muestra.
+  final Widget? campana;
 
   const AdminHomeHeader({
     super.key,
     required this.now,
-    this.alertCount = 0,
     this.onQr,
-    this.onBell,
+    this.campana,
   });
 
   @override
@@ -63,13 +63,7 @@ class AdminHomeHeader extends StatelessWidget {
             tooltip: 'Códigos QR',
             onTap: onQr,
           ),
-          const SizedBox(width: 4),
-          DashRoundButton(
-            icon: Icons.notifications_none_rounded,
-            tooltip: 'Notificaciones',
-            badge: alertCount,
-            onTap: onBell,
-          ),
+          if (campana != null) ...[const SizedBox(width: 4), campana!],
         ],
       ),
     );

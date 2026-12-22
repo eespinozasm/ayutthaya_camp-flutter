@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_home_logic.dart';
 import 'package:ayutthaya_camp/features/admin/presentation/widgets/admin_home_screen.dart';
 
@@ -80,6 +81,11 @@ AdminHomeScreen _screen({
   now: _ahora,
   onRefresh: () async {},
   onOpenQr: onOpenQr,
+  campana: const DashRoundButton(
+    icon: Icons.notifications_none_rounded,
+    tooltip: 'Notificaciones',
+    badge: 7,
+  ),
   onNavigate: onNavigate,
 );
 
@@ -108,8 +114,9 @@ void main() {
     expect(find.text('PANEL ADMIN'), findsOneWidget);
     expect(find.byTooltip('Códigos QR'), findsOneWidget);
     expect(find.byTooltip('Notificaciones'), findsOneWidget);
-    // Dos alertas: el badge de la campana y el chip de la sección dicen "2".
-    expect(find.text('2'), findsNWidgets(3)); // + "2" de nuevos alumnos
+    // La campana cuenta notificaciones, no alertas: estas van en su sección.
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2)); // alertas + nuevos alumnos
   });
 
   testWidgets('héroe con datos: cifras, ocupación y fila de vidrio', (

@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/core/ui/dash_nav.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
-const _items = [
-  DashNavEntry(icon: Icons.home_rounded, label: 'Inicio'),
-  DashNavEntry(icon: Icons.calendar_month_rounded, label: 'Agendar'),
-  DashNavEntry(icon: Icons.fitness_center, label: 'Mis Clases'),
-];
+const _inicio = DashNavEntry(icon: Icons.home_rounded, label: 'Inicio');
+const _agendar = DashNavEntry(
+  icon: Icons.calendar_month_rounded,
+  label: 'Agendar',
+);
+const _misClases = DashNavEntry(
+  icon: Icons.fitness_center,
+  label: 'Mis Clases',
+);
+const _pagos = DashNavEntry(icon: Icons.payments_rounded, label: 'Pagos');
+
+DashNavEntry _escanear([VoidCallback? onTap]) => DashNavEntry(
+  icon: Icons.qr_code_scanner_rounded,
+  label: 'Escanear',
+  onTap: onTap ?? () {},
+);
 
 Widget _app({
+  required List<DashNavEntry> items,
   int selected = 0,
   ValueChanged<int>? onSelect,
-  VoidCallback? onCenter,
-  List<DashNavEntry> items = _items,
   ValueChanged<double>? onBodyBottomPadding,
 }) {
   return MaterialApp(
@@ -31,97 +42,118 @@ Widget _app({
         items: items,
         selectedIndex: selected,
         onSelect: onSelect ?? (_) {},
-        onCenterTap: onCenter,
       ),
     ),
   );
 }
 
-void main() {
-  testWidgets('muestra todos los destinos y responde al toque', (tester) async {
-    int? elegido;
-    await tester.pumpWidget(_app(onSelect: (i) => elegido = i));
+/// Etiquetas de los ítems marcados como seleccionados.
+List<String> _seleccionados(WidgetTester tester) => tester
+    .widgetList<DashNavItem>(find.byType(DashNavItem))
+    .where((i) => i.selected)
+    .map((i) => i.label)
+    .toList();
 
-    for (final e in _items) {
-      expect(find.text(e.label), findsOneWidget);
-    }
+void main() {
+  testWidgets('tocar un destino devuelve su índice sin contar la acción', (
+    tester,
+  ) async {
+    int? elegido;
+    await tester.pumpWidget(
+      _app(
+        items: [_inicio, _agendar, _escanear(), _misClases],
+        onSelect: (i) => elegido = i,
+      ),
+    );
+
+    await tester.tap(find.text('Agendar'));
+    expect(elegido, 1);
     await tester.tap(find.text('Mis Clases'));
     expect(elegido, 2);
   });
 
-  testWidgets('sin botón central cuando onCenterTap es null', (tester) async {
-    await tester.pumpWidget(_app());
-    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
+  testWidgets('la acción se ejecuta y no cambia de pestaña', (tester) async {
+    var escaneos = 0;
+    int? elegido;
+    await tester.pumpWidget(
+      _app(
+        items: [_inicio, _agendar, _escanear(() => escaneos++), _misClases],
+        onSelect: (i) => elegido = i,
+      ),
+    );
+
+    await tester.tap(find.text('Escanear'));
+    expect(escaneos, 1);
+    expect(elegido, isNull);
   });
 
-  testWidgets('el botón central aparece y responde', (tester) async {
-    var toques = 0;
-    await tester.pumpWidget(_app(onCenter: () => toques++));
+  testWidgets('la selección salta la acción', (tester) async {
+    final items = [_inicio, _agendar, _escanear(), _misClases];
+    await tester.pumpWidget(_app(items: items, selected: 1));
+    expect(_seleccionados(tester), ['Agendar']);
 
-    expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.qr_code_scanner_rounded));
-    expect(toques, 1);
+    await tester.pumpWidget(_app(items: items, selected: 2));
+    expect(_seleccionados(tester), ['Mis Clases']);
   });
 
-  testWidgets('con botón central reparte los destinos a ambos lados', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_app(onCenter: () {}));
+  // Regresión: con 3 pestañas y un botón central, el QR tapaba "Agendar" y
+  // quedaba un hueco a la derecha. Se prueba con y sin la pestaña Pagos.
+  for (final (nombre, items) in [
+    ('3 pestañas + escanear', [_inicio, _agendar, _escanear(), _misClases]),
+    (
+      '4 pestañas + escanear',
+      [_inicio, _agendar, _escanear(), _misClases, _pagos],
+    ),
+  ]) {
+    for (final ancho in [320.0, 375.0, 440.0]) {
+      testWidgets('$nombre: ítems parejos y sin solaparse a $ancho pt', (
+        tester,
+      ) async {
+        tester.view.physicalSize = Size(ancho, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-    final centro = tester.getCenter(find.byIcon(Icons.qr_code_scanner_rounded));
-    final inicio = tester.getCenter(find.text('Inicio'));
-    final agendar = tester.getCenter(find.text('Agendar'));
-    final misClases = tester.getCenter(find.text('Mis Clases'));
+        await tester.pumpWidget(_app(items: items));
 
-    // Mitad (redondeada hacia arriba) a la izquierda, el resto a la derecha.
-    expect(inicio.dx < centro.dx, isTrue);
-    expect(agendar.dx < centro.dx, isTrue);
-    expect(misClases.dx > centro.dx, isTrue);
-  });
+        final rects = [
+          for (var i = 0; i < items.length; i++)
+            tester.getRect(find.byType(DashNavItem).at(i)),
+        ];
+        for (var i = 1; i < rects.length; i++) {
+          expect(
+            rects[i].left,
+            greaterThanOrEqualTo(rects[i - 1].right - 0.01),
+          );
+          expect(rects[i].width, closeTo(rects[0].width, 0.01));
+        }
+        // Mismo aire a ambos lados.
+        expect(rects.first.left, closeTo(ancho - rects.last.right, 0.01));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('el cuerpo recibe como padding inferior la altura de la barra', (
     tester,
   ) async {
     double? padding;
     await tester.pumpWidget(
-      _app(onCenter: () {}, onBodyBottomPadding: (p) => padding = p),
+      _app(
+        items: const [_inicio, _agendar, _misClases],
+        onBodyBottomPadding: (p) => padding = p,
+      ),
     );
     await tester.pump();
 
     final barra = tester.getSize(find.byType(DashFloatingNav)).height;
     expect(padding, closeTo(barra, 0.5));
-    expect(barra, DashFloatingNav.totalHeight(0, withCenter: true));
+    expect(barra, DashFloatingNav.totalHeight(0));
   });
 
-  test('totalHeight crece con el inset inferior y con el botón central', () {
+  test('totalHeight crece con el inset inferior', () {
     expect(
-      DashFloatingNav.totalHeight(34, withCenter: true),
-      greaterThan(DashFloatingNav.totalHeight(0, withCenter: true)),
-    );
-    expect(
-      DashFloatingNav.totalHeight(0, withCenter: true),
+      DashFloatingNav.totalHeight(34),
       greaterThan(DashFloatingNav.totalHeight(0)),
     );
-  });
-
-  testWidgets('5 destinos sin botón central no desbordan en 320 pt', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      _app(
-        items: const [
-          DashNavEntry(icon: Icons.grid_view_rounded, label: 'Inicio'),
-          DashNavEntry(icon: Icons.people_outline, label: 'Alumnos'),
-          DashNavEntry(icon: Icons.fitness_center, label: 'Clases'),
-          DashNavEntry(icon: Icons.bar_chart, label: 'Reportes'),
-          DashNavEntry(icon: Icons.person_outline, label: 'Perfil'),
-        ],
-      ),
-    );
-    expect(tester.takeException(), isNull);
   });
 }

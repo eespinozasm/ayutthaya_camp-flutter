@@ -11,6 +11,7 @@ import '../../../schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../../../../core/services/chilean_holidays.dart';
 import '../../../announcements/presentation/widgets/announcements_banner.dart';
 import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
+import '../../../notifications/presentation/alumno_notificaciones.dart';
 import '../../domain/dashboard_logic.dart';
 import '../widgets/class_summary_card.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
@@ -134,6 +135,8 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     }
 
+    final uid = context.watch<AuthViewModel>().currentUser?.uid;
+
     // Datos del alumno / plan
     final planNombre = vm.planNombre ?? 'sin_plan';
     final clasesRestantes = vm.clasesRestantes ?? 0;
@@ -191,6 +194,10 @@ class _DashboardPageState extends State<DashboardPage> {
               },
             ),
             const SizedBox(width: 8),
+          ],
+          if (uid != null) ...[
+            AlumnoNotificacionesBell(uid: uid),
+            const SizedBox(width: 4),
           ],
           _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
           const SizedBox(width: 20),

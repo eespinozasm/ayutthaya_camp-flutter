@@ -7,8 +7,8 @@ import '../../models/announcement.dart';
 import 'admin_ann_logic.dart';
 import 'announcements_banner.dart';
 
-/// Selector de tipo de anuncio: tres tarjetas con icono (Aviso, Suspensión,
-/// Venta), cada una con el color del tipo.
+/// Selector de tipo de anuncio: una tarjeta con icono por tipo publicable, con
+/// el color del tipo.
 class AdminAnnTypeSelector extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
@@ -23,13 +23,13 @@ class AdminAnnTypeSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (var i = 0; i < announcementTypeStyles.length; i++) ...[
+        for (var i = 0; i < announcementSelectableTypes.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
           Expanded(
             child: _TypeTile(
-              style: announcementTypeStyles[i],
-              selected: announcementTypeStyles[i].value == value,
-              onTap: () => onChanged(announcementTypeStyles[i].value),
+              style: announcementSelectableTypes[i],
+              selected: announcementSelectableTypes[i].value == value,
+              onTap: () => onChanged(announcementSelectableTypes[i].value),
             ),
           ),
         ],

@@ -98,20 +98,31 @@ class _MainNavBarState extends State<MainNavBar> {
     final selectedIndex = _selectedIndex.clamp(0, tabs.length - 1);
     final currentPage = tabs[selectedIndex].pageBuilder(context);
 
+    final items = [
+      for (final tab in tabs) DashNavEntry(icon: tab.icon, label: tab.label),
+    ];
+    // En web no hay check-in QR (ver FeatureFlags). El escáner no es una
+    // pestaña sino una acción: va al centro de la fila.
+    if (FeatureFlags.enableQrCheckIn) {
+      items.insert(
+        (tabs.length / 2).ceil(),
+        DashNavEntry(
+          icon: Icons.qr_code_scanner_rounded,
+          label: 'Escanear',
+          onTap: _onQRPressed,
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: DashColors.bg,
       // El contenido pasa por detrás de la isla flotante.
       extendBody: true,
       body: currentPage,
-      // En web no hay check-in QR: sin botón central (ver FeatureFlags).
       bottomNavigationBar: DashFloatingNav(
-        items: [
-          for (final tab in tabs)
-            DashNavEntry(icon: tab.icon, label: tab.label),
-        ],
+        items: items,
         selectedIndex: selectedIndex,
         onSelect: (index) => setState(() => _selectedIndex = index),
-        onCenterTap: FeatureFlags.enableQrCheckIn ? _onQRPressed : null,
       ),
     );
   }

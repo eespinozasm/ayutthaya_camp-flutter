@@ -104,11 +104,10 @@ void main() {
     // Los tipos son tarjetas con icono (no chips con emoji).
     expect(find.text('AVISO'), findsOneWidget);
     expect(find.text('SUSPENSIÓN'), findsOneWidget);
-    expect(find.text('VENTA'), findsOneWidget);
+    expect(find.text('VENTA'), findsNothing);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.byIcon(Icons.campaign), findsWidgets);
     expect(find.byIcon(Icons.event_busy), findsOneWidget);
-    expect(find.byIcon(Icons.local_offer), findsOneWidget);
     // Campos con etiqueta y contador.
     expect(find.text('TÍTULO'), findsOneWidget);
     expect(find.text('MENSAJE'), findsOneWidget);
@@ -175,13 +174,6 @@ void main() {
         find.descendant(of: preview, matching: find.byIcon(Icons.event_busy)),
       );
       expect(icono.color, DashColors.red);
-
-      await tester.tap(find.text('VENTA'));
-      await tester.pump();
-      icono = tester.widget<Icon>(
-        find.descendant(of: preview, matching: find.byIcon(Icons.local_offer)),
-      );
-      expect(icono.color, DashColors.green);
     },
   );
 

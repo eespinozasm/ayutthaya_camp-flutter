@@ -61,8 +61,7 @@ class AdminPerfilView extends StatelessWidget {
                       icon: Icons.campaign_outlined,
                       color: DashColors.orange,
                       title: 'Anuncios a alumnos',
-                      subtitle:
-                          'Avisos, suspensiones y ventas con notificación',
+                      subtitle: 'Avisos y suspensiones con notificación',
                       onTap: onAnuncios,
                     ),
                     _AccessRow(

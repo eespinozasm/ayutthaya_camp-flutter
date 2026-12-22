@@ -21,7 +21,7 @@ class AdminHomeScreen extends StatelessWidget {
   final DateTime now;
   final Future<void> Function() onRefresh;
   final VoidCallback? onOpenQr;
-  final VoidCallback? onOpenNotifications;
+  final Widget? campana;
   final ValueChanged<AdminHomeDestino>? onNavigate;
 
   const AdminHomeScreen({
@@ -32,7 +32,7 @@ class AdminHomeScreen extends StatelessWidget {
     required this.now,
     required this.onRefresh,
     this.onOpenQr,
-    this.onOpenNotifications,
+    this.campana,
     this.onNavigate,
   });
 
@@ -51,12 +51,7 @@ class AdminHomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AdminHomeHeader(
-                now: now,
-                alertCount: alertas.length,
-                onQr: onOpenQr,
-                onBell: onOpenNotifications,
-              ),
+              AdminHomeHeader(now: now, onQr: onOpenQr, campana: campana),
               const SizedBox(height: 18),
               Expanded(
                 child: loading

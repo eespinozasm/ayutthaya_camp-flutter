@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../notifications/presentation/admin_notificaciones.dart';
 import '../viewmodels/admin_dashboard_viewmodel.dart';
 import '../widgets/admin_home_logic.dart';
 import '../widgets/admin_home_screen.dart';
@@ -69,6 +71,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthViewModel>();
+    final uid = auth.currentUser?.uid;
+
     return ChangeNotifierProvider(
       create: (_) => AdminDashboardViewModel(),
       child: Consumer<AdminDashboardViewModel>(
@@ -89,8 +94,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ),
               );
             },
-            // Las notificaciones aún no existen (antes era un TODO).
-            onOpenNotifications: null,
+            campana: uid == null
+                ? null
+                : AdminNotificacionesBell(
+                    uid: uid,
+                    soloInstructor: auth.seesOnlyOwnClasses
+                        ? auth.instructorName
+                        : null,
+                  ),
           );
         },
       ),

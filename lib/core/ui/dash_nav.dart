@@ -6,73 +6,74 @@ import 'package:flutter/material.dart';
 import 'dash_components.dart';
 import 'dash_style.dart';
 
-/// Un destino de la barra inferior.
+/// Un ítem de la barra inferior: un destino (pestaña) o, si [onTap] no es
+/// null, una acción (p. ej. abrir el escáner QR) que nunca queda seleccionada.
 class DashNavEntry {
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
-  const DashNavEntry({required this.icon, required this.label});
+  const DashNavEntry({required this.icon, required this.label, this.onTap});
 }
 
 /// Barra inferior flotante ("isla"): píldora suelta del borde con desenfoque
-/// y, opcionalmente, un botón central (QR) que sobresale. Pensada para usarse
-/// como `Scaffold.bottomNavigationBar` junto a `extendBody: true`, de modo que
-/// el contenido pase por detrás.
+/// y todos los ítems repartidos por igual. Pensada para usarse como
+/// `Scaffold.bottomNavigationBar` junto a `extendBody: true`, de modo que el
+/// contenido pase por detrás.
 class DashFloatingNav extends StatelessWidget {
   final List<DashNavEntry> items;
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
 
-  /// Si no es null aparece el botón central y reparte los destinos a ambos
-  /// lados (mitad izquierda, mitad derecha).
-  final VoidCallback? onCenterTap;
-  final IconData centerIcon;
-  final String centerLabel;
+  /// Índice entre los DESTINOS: las acciones no cuentan.
+  final int selectedIndex;
+
+  /// Recibe el índice del destino tocado (sin contar las acciones).
+  final ValueChanged<int> onSelect;
 
   const DashFloatingNav({
     super.key,
     required this.items,
     required this.selectedIndex,
     required this.onSelect,
-    this.onCenterTap,
-    this.centerIcon = Icons.qr_code_scanner_rounded,
-    this.centerLabel = 'Escanear código QR',
   });
 
   static const double islandHeight = 70;
-  static const double _fabSize = 62;
-  static const double _fabOverhang = 24;
+  static const double _topFade = 12;
 
-  /// Alto total que ocupa la barra (isla + margen inferior + saliente del
-  /// botón central) para un inset inferior dado.
-  static double totalHeight(double bottomInset, {bool withCenter = false}) =>
-      islandHeight +
-      _bottomMargin(bottomInset) +
-      (withCenter ? _fabOverhang : 12);
+  /// Alto total que ocupa la barra (isla + margen inferior + difuminado
+  /// superior) para un inset inferior dado.
+  static double totalHeight(double bottomInset) =>
+      islandHeight + _bottomMargin(bottomInset) + _topFade;
 
   static double _bottomMargin(double bottomInset) =>
       math.max(bottomInset - 6, 14).toDouble();
 
+  List<Widget> _slots() {
+    final slots = <Widget>[];
+    var destino = 0;
+    for (final item in items) {
+      final accion = item.onTap;
+      final indice = accion == null ? destino++ : -1;
+      slots.add(
+        Expanded(
+          child: DashNavItem(
+            icon: item.icon,
+            label: item.label,
+            selected: accion == null && indice == selectedIndex,
+            onTap: accion ?? () => onSelect(indice),
+          ),
+        ),
+      );
+    }
+    return slots;
+  }
+
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context).bottom;
-    final margin = _bottomMargin(inset);
-    final hasCenter = onCenterTap != null;
-
-    final split = hasCenter ? (items.length / 2).ceil() : items.length;
-    Widget slot(int i) => Expanded(
-      child: DashNavItem(
-        icon: items[i].icon,
-        label: items[i].label,
-        selected: i == selectedIndex,
-        onTap: () => onSelect(i),
-      ),
-    );
 
     return SizedBox(
-      height: totalHeight(inset, withCenter: hasCenter),
+      height: totalHeight(inset),
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: IgnorePointer(
@@ -94,96 +95,26 @@ class DashFloatingNav extends StatelessWidget {
           Positioned(
             left: 14,
             right: 14,
-            bottom: margin,
+            bottom: _bottomMargin(inset),
             height: islandHeight,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: ClipRRect(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(islandHeight / 2),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1C1C1C).withValues(alpha: 0.82),
                     borderRadius: BorderRadius.circular(islandHeight / 2),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: const Color(
-                            0xFF1C1C1C,
-                          ).withValues(alpha: 0.82),
-                          borderRadius: BorderRadius.circular(islandHeight / 2),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.10),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.6),
-                              blurRadius: 40,
-                              offset: const Offset(0, 18),
-                            ),
-                          ],
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < split; i++) slot(i),
-                              if (hasCenter) ...[
-                                const SizedBox(width: _fabSize + 16),
-                                for (var i = split; i < items.length; i++)
-                                  slot(i),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.10),
                     ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: _slots()),
                   ),
                 ),
-                if (hasCenter)
-                  Positioned(
-                    top: -_fabOverhang + 2,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Semantics(
-                        button: true,
-                        label: centerLabel,
-                        child: GestureDetector(
-                          onTap: onCenterTap,
-                          child: Container(
-                            width: _fabSize,
-                            height: _fabSize,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFFFF7A1A), Color(0xFFF0600A)],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: DashColors.bg.withValues(alpha: 0.9),
-                                  spreadRadius: 5,
-                                ),
-                                BoxShadow(
-                                  color: DashColors.orange.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                  blurRadius: 26,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              centerIcon,
-                              size: 30,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ],

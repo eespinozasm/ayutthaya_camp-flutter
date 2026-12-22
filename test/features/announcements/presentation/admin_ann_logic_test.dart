@@ -28,11 +28,10 @@ void main() {
       expect(announcementTypeStyle('producto').color, DashColors.green);
     });
 
-    test('etiquetas del selector', () {
-      expect(announcementTypeStyles.map((s) => s.label), [
+    test('el selector no ofrece Venta', () {
+      expect(announcementSelectableTypes.map((s) => s.label), [
         'Aviso',
         'Suspensión',
-        'Venta',
       ]);
     });
 

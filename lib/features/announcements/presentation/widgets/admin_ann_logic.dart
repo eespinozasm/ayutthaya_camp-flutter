@@ -23,22 +23,31 @@ class AnnouncementTypeStyle {
   const AnnouncementTypeStyle(this.value, this.label, this.icon, this.color);
 }
 
-/// Tipos disponibles, en el orden del selector.
-const announcementTypeStyles = [
-  AnnouncementTypeStyle('general', 'Aviso', Icons.campaign, DashColors.orange),
-  AnnouncementTypeStyle(
-    'suspension',
-    'Suspensión',
-    Icons.event_busy,
-    DashColors.red,
-  ),
-  AnnouncementTypeStyle(
-    'producto',
-    'Venta',
-    Icons.local_offer,
-    DashColors.green,
-  ),
-];
+const _aviso = AnnouncementTypeStyle(
+  'general',
+  'Aviso',
+  Icons.campaign,
+  DashColors.orange,
+);
+const _suspension = AnnouncementTypeStyle(
+  'suspension',
+  'Suspensión',
+  Icons.event_busy,
+  DashColors.red,
+);
+const _venta = AnnouncementTypeStyle(
+  'producto',
+  'Venta',
+  Icons.local_offer,
+  DashColors.green,
+);
+
+/// Tipos que el admin puede publicar, en el orden del selector.
+const announcementSelectableTypes = [_aviso, _suspension];
+
+/// Tipos que se saben mostrar. 'producto' ya no se publica desde aquí, pero
+/// las versiones 1.0.3 y anteriores de la app todavía pueden crearlo.
+const announcementTypeStyles = [_aviso, _suspension, _venta];
 
 /// Estilo de [type]; un tipo desconocido se ve como "Aviso".
 AnnouncementTypeStyle announcementTypeStyle(String type) {

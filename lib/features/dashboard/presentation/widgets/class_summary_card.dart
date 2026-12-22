@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
 /// Resumen acumulado de clases en una sola tarjeta sobria: el color queda
 /// reducido a un punto y los ceros se apagan en vez de alarmar.

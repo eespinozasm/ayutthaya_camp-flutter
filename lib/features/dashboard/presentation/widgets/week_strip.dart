@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/dashboard_logic.dart';
-import 'dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
 /// Los 7 días de la semana con un indicador por día: asistida, agendada,
 /// perdida o libre. Hoy se resalta en naranja.

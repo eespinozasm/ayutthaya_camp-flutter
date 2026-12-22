@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/feature_flags.dart';
+import '../../../../core/ui/dash_components.dart';
 import 'dashboard_page.dart';
 import 'agendar_page.dart';
 import 'mis_clases_page.dart';
@@ -156,7 +157,7 @@ class _MainNavBarState extends State<MainNavBar> {
         // Sin borde superior: una línea recta queda cortada por el notch del
         // FAB. La separación visual la dan la elevation y el color del bar.
         child: SizedBox(
-          height: 68,
+          height: 72,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -201,41 +202,15 @@ class _MainNavBarState extends State<MainNavBar> {
     required int index,
     required int selectedIndex,
   }) {
-    final isSelected = selectedIndex == index;
-    final itemColor = isSelected
-        ? const Color(0xFFFF6A00)
-        : Colors.white.withValues(alpha: 0.6);
-
-    return InkWell(
+    return DashNavItem(
+      icon: tab.icon,
+      label: tab.label,
+      selected: selectedIndex == index,
       onTap: () {
         setState(() {
           _selectedIndex = index;
         });
       },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(tab.icon, color: itemColor, size: isSelected ? 26 : 24),
-            const SizedBox(height: 2),
-            Text(
-              tab.label,
-              style: TextStyle(
-                color: itemColor,
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                height: 1.0,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

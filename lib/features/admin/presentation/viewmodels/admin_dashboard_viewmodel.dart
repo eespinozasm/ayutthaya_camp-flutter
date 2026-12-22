@@ -31,6 +31,10 @@ class AdminDashboardViewModel extends ChangeNotifier {
   int pendingPayments = 0;
   int expiringMemberships = 0;
 
+  /// Reservas con asistencia confirmada por el alumno que esperan aprobación
+  /// del admin (de cualquier fecha).
+  int pendingAttendanceApprovals = 0;
+
   // Asistencia por clase
   Map<String, Map<String, dynamic>> scheduleStats = {};
 
@@ -194,6 +198,12 @@ class AdminDashboardViewModel extends ChangeNotifier {
         return normalizedDate.isAtSameMomentAs(today);
       }).toList();
 
+      // Asistencias esperando aprobación (no depende del día)
+      pendingAttendanceApprovals = docs.where((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        return data['status'] == 'pendingApproval';
+      }).length;
+
       // Total asistencias hoy
       totalAsistencias = todayBookings.where((doc) {
         final data = doc.data() as Map<String, dynamic>;
@@ -218,6 +228,9 @@ class AdminDashboardViewModel extends ChangeNotifier {
         final data = booking.data() as Map<String, dynamic>;
         final scheduleId = data['scheduleId'] as String;
         final status = data['status'] ?? 'confirmed';
+
+        // Una reserva cancelada no ocupa cupo.
+        if (status == 'cancelled') continue;
 
         if (!tempScheduleStats.containsKey(scheduleId)) {
           tempScheduleStats[scheduleId] = {

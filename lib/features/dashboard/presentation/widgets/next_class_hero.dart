@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../bookings/models/booking.dart';
 import '../../domain/dashboard_logic.dart';
-import 'dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
 /// Tarjeta principal del inicio: la clase que toca (hoy o la próxima) con su
 /// acción de confirmación, o una invitación a agendar si no hay ninguna.

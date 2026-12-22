@@ -5,7 +5,10 @@ import '../../../payments/models/payment.dart';
 import '../../../../core/services/chilean_holidays.dart';
 
 class AdminReportesViewModel extends ChangeNotifier {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  AdminReportesViewModel({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
 
   // ---------------------------------------------------------------------------
   // DAILY REPORT DATA

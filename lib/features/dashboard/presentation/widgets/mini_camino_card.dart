@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/services/ranking_service.dart';
 import '../../../growth/presentation/growth_tiers.dart';
 import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
-import 'dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 
 /// Resumen de Mi Camino para el inicio: luchador del tier, rango, progreso
 /// a la siguiente división y racha. Al tocarlo abre el perfil completo.

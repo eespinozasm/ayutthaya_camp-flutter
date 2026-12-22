@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/ui/dash_components.dart';
+import '../../../../core/ui/dash_style.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../widgets/admin_home_logic.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_alumnos_page.dart';
 import 'admin_pagos_page.dart';
@@ -41,7 +44,13 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
         id: 'inicio',
         icon: Icons.dashboard_outlined,
         label: 'Inicio',
-        pageBuilder: (_) => const AdminDashboardPage(),
+        pageBuilder: (_) => AdminDashboardPage(
+          onNavigate: (destino) => switch (destino) {
+            AdminHomeDestino.pagos => _navigateToPagos(),
+            AdminHomeDestino.alumnos => _selectTabById('alumnos'),
+            AdminHomeDestino.clases => _selectTabById('clases'),
+          },
+        ),
       ),
       _AdminNavItem(
         id: 'alumnos',
@@ -78,6 +87,15 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
     ];
   }
 
+  void _selectTabById(String id) {
+    final isAdmin = context.read<AuthViewModel>().isAdmin;
+    final index = _navItemsFor(isAdmin).indexWhere((item) => item.id == id);
+    if (index == -1) return;
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
   void _navigateToPagos() {
     final isAdmin = context.read<AuthViewModel>().isAdmin;
     final items = _navItemsFor(isAdmin);
@@ -98,23 +116,30 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F0F),
       body: SafeArea(child: currentPage),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: (idx) {
-          setState(() {
-            _selectedIndex = idx;
-          });
-        },
-        backgroundColor: const Color(0xFF1A1A1A),
-        selectedItemColor: const Color(0xFFFF6A00),
-        unselectedItemColor: Colors.white70,
-        type: BottomNavigationBarType.fixed,
-        selectedFontSize: 12,
-        unselectedFontSize: 11,
-        items: [
-          for (final item in items)
-            BottomNavigationBarItem(icon: Icon(item.icon), label: item.label),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: DashColors.surface,
+          border: Border(top: BorderSide(color: DashColors.line)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 64,
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: DashNavItem(
+                      icon: items[i].icon,
+                      label: items[i].label,
+                      selected: selectedIndex == i,
+                      onTap: () => setState(() => _selectedIndex = i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

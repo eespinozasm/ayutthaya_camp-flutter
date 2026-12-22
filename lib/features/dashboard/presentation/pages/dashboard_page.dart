@@ -13,7 +13,7 @@ import '../../../announcements/presentation/widgets/announcements_banner.dart';
 import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
 import '../../domain/dashboard_logic.dart';
 import '../widgets/class_summary_card.dart';
-import '../widgets/dash_style.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import '../widgets/mini_camino_card.dart';
 import '../widgets/next_class_hero.dart';
 import '../widgets/week_strip.dart';

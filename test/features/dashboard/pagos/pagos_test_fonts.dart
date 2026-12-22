@@ -20,9 +20,9 @@ Future<void> cargarFuentesReales() async {
   final dirFuentes = _dirMaterialFonts();
   if (dirFuentes != null) {
     await _cargar('Roboto', [
-      '$dirFuentes/roboto-regular.ttf',
-      '$dirFuentes/roboto-medium.ttf',
-      '$dirFuentes/roboto-bold.ttf',
+      '$dirFuentes/Roboto-Regular.ttf',
+      '$dirFuentes/Roboto-Medium.ttf',
+      '$dirFuentes/Roboto-Bold.ttf',
     ]);
   }
 }

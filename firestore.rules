@@ -35,13 +35,20 @@ service cloud.firestore {
         request.resource.data.role == 'student';
 
       // Actualizar: admin cualquier doc; el propio usuario el suyo, pero sin
-      // tocar rol ni membresía (eso lo hace el flujo de aprobación del admin).
+      // tocar rol ni vencimiento. De la membresía solo puede pasar a
+      // 'inactive' (plan vencido) o 'pending' (subió su matrícula): activarla
+      // es del flujo de aprobación del admin.
       allow update: if request.auth != null && (
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
         (
           request.auth.uid == userId &&
           !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'membershipStatus', 'expirationDate'])
+            .hasAny(['role', 'expirationDate']) &&
+          (
+            !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['membershipStatus']) ||
+            request.resource.data.membershipStatus in ['inactive', 'pending']
+          )
         )
       );
 

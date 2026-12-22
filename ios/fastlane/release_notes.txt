@@ -1,5 +1,7 @@
 Novedades de esta versión:
-- Anuncios del gimnasio: recibe avisos importantes directo en la app.
-- Notificaciones push más confiables: ahora llegan a todos tus dispositivos.
-- Las notificaciones se muestran también con la app abierta.
+- Nuevo diseño de la app, más simple y moderno.
+- Confirma tu asistencia al terminar la clase y suma tu progreso en Mi Camino.
+- Foto de la clase: revive el entrenamiento del día desde la app.
+- Campana de notificaciones con los avisos del gimnasio.
+- Recordatorios de clase y avisos de asistencia mejorados.
 - Correcciones generales de estabilidad.

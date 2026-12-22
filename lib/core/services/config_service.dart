@@ -113,9 +113,9 @@ class ConfigService {
   double get enrollmentPrice {
     final price = getPaymentSetting<num>(
       'enrollment_price',
-      defaultValue: 30000,
+      defaultValue: 15000,
     );
-    return price?.toDouble() ?? 30000.0;
+    return price?.toDouble() ?? 15000.0;
   }
 
   /// Obtener símbolo de moneda

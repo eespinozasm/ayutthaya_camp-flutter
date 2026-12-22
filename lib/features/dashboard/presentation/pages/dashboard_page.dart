@@ -9,14 +9,31 @@ import '../../../bookings/viewmodels/booking_viewmodel.dart';
 import '../../../bookings/models/booking.dart';
 import '../../../schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../../../../core/services/chilean_holidays.dart';
+import '../../../announcements/presentation/widgets/announcements_banner.dart';
+import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
+import '../../../notifications/presentation/alumno_notificaciones.dart';
+import '../../domain/dashboard_logic.dart';
+import '../widgets/class_summary_card.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
+import '../widgets/mini_camino_card.dart';
+import '../widgets/next_class_hero.dart';
+import '../widgets/week_strip.dart';
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 
 // TODO: ajusta el import a la página real donde el alumno elige escuela/plan/sube comprobante
 // import '../../seleccion_escuela/presentation/pages/seleccion_escuela_page.dart';
 
 class DashboardPage extends StatefulWidget {
   final VoidCallback? onNavigateToPagos;
+  final VoidCallback? onNavigateToAgendar;
+  final VoidCallback? onNavigateToMisClases;
 
-  const DashboardPage({super.key, this.onNavigateToPagos});
+  const DashboardPage({
+    super.key,
+    this.onNavigateToPagos,
+    this.onNavigateToAgendar,
+    this.onNavigateToMisClases,
+  });
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -34,6 +51,16 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _loadHorariosHoy();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cargarCamino());
+  }
+
+  /// Carga (o refresca en silencio) el progreso de Mi Camino que resume el
+  /// inicio. El ViewModel conserva el contenido anterior mientras recarga.
+  Future<void> _cargarCamino() async {
+    if (!mounted) return;
+    final uid = context.read<AuthViewModel>().currentUser?.uid;
+    final growth = context.read<GrowthViewModel>();
+    if (uid != null && !growth.loading) await growth.cargar(uid);
   }
 
   Future<void> _loadHorariosHoy() async {
@@ -59,8 +86,9 @@ class _DashboardPageState extends State<DashboardPage> {
     setState(() => _isRefreshing = true);
 
     final vm = context.read<DashboardViewModel>();
-    await vm.reload();
+    await Future.wait([vm.reload(), _cargarCamino()]);
 
+    if (!mounted) return;
     setState(() => _isRefreshing = false);
 
     // Mostrar mensaje de actualización
@@ -107,6 +135,8 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     }
 
+    final uid = context.watch<AuthViewModel>().currentUser?.uid;
+
     // Datos del alumno / plan
     final planNombre = vm.planNombre ?? 'sin_plan';
     final clasesRestantes = vm.clasesRestantes ?? 0;
@@ -132,67 +162,25 @@ class _DashboardPageState extends State<DashboardPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
+      backgroundColor: DashColors.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1A1A1A),
+        backgroundColor: DashColors.bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleSpacing: 12,
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6A00), Color(0xFFFF8534)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFF6A00).withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.fitness_center,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Flexible + ellipsis evita que el texto del título se solape
-            // con el chip de membresía y el icono de perfil cuando el ancho
-            // de la AppBar no alcanza para ambos (iPhone SE / mini).
-            const Flexible(
-              child: Text(
-                'AYUTTHAYA CAMP',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  letterSpacing: 0.8,
-                ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ),
-          ],
-        ),
+        scrolledUnderElevation: 0,
+        toolbarHeight: 72,
+        titleSpacing: 20,
+        title: _HeaderTitle(nombre: vm.nombreAlumno),
         actions: [
-          // Indicador de actualización
           if (_isRefreshing)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8.0),
               child: SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: const Color(0xFFFF6A00),
+                  color: DashColors.orange,
                 ),
               ),
             ),
@@ -207,106 +195,98 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             const SizedBox(width: 8),
           ],
-          IconButton(
-            icon: const Icon(
-              Icons.person_rounded,
-              color: Colors.white,
-              size: 26,
-            ),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const PerfilPage()),
-              );
-            },
-            tooltip: 'Mi Perfil',
-          ),
+          if (uid != null) ...[
+            AlumnoNotificacionesBell(uid: uid),
+            const SizedBox(width: 4),
+          ],
+          _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
+          const SizedBox(width: 20),
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return RefreshIndicator(
-              onRefresh: _refreshData,
-              color: const Color(0xFFFF6A00),
-              backgroundColor: const Color(0xFF1A1A1A),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 24,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // ================================
-                        // BANNER DE ACTIVACIÓN DE CUENTA
-                        // (oculto en Fase 1 de acceso libre)
-                        // ================================
-                        if (!AppFlags.freeAccessPhase && !estaActivo)
-                          _AccountActivationCard(
-                            onActivate: () {
-                              // Navega al tab de Pagos para matricularse
-                              widget.onNavigateToPagos?.call();
-                            },
-                          ),
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refreshData,
+          color: DashColors.orange,
+          backgroundColor: DashColors.surface,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              18,
+              8,
+              18,
+              dashNavClearance(context, extra: 24),
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ANUNCIOS DEL GIMNASIO
+                    const AnnouncementsBanner(),
 
-                        // HEADER DEL PLAN (oculto en Fase 1 de acceso libre)
-                        if (!AppFlags.freeAccessPhase) ...[
-                          const SizedBox(height: 16),
-                          _PlanHeader(
-                            planNombre: planNombre,
-                            clasesRestantes: clasesRestantes,
-                            vigenciaHasta: vigenciaHasta,
-                          ),
-                        ],
+                    // BANNER DE ACTIVACIÓN DE CUENTA
+                    // (oculto en Fase 1 de acceso libre)
+                    if (!AppFlags.freeAccessPhase && !estaActivo) ...[
+                      _AccountActivationCard(
+                        onActivate: () => widget.onNavigateToPagos?.call(),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
-                        const SizedBox(height: 24),
+                    // HEADER DEL PLAN (oculto en Fase 1 de acceso libre)
+                    if (!AppFlags.freeAccessPhase) ...[
+                      _PlanHeader(
+                        planNombre: planNombre,
+                        clasesRestantes: clasesRestantes,
+                        vigenciaHasta: vigenciaHasta,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
-                        // RESUMEN CLASES (fila de 3)
-                        _ResumenClasesRow(
-                          agendadas: agendadas,
-                          asistidas: asistidas,
-                          noAsistidas: noAsistidas,
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // MIS CLASES DE HOY
-                        _TodayClassesSection(horariosHoy: _horariosHoy),
-
-                        const SizedBox(height: 24),
-
-                        // ÚLTIMOS 3 PAGOS (oculto en Fase 1 de acceso libre)
-                        if (!AppFlags.freeAccessPhase)
-                          Builder(
-                            builder: (context) {
-                              debugPrint(
-                                '🎨 Renderizando _Ultimos3PagosCard con ${ultimos3Pagos.length} pagos',
-                              );
-                              return _Ultimos3PagosCard(
-                                pagos: ultimos3Pagos,
-                                onVerTodos: () {
-                                  // Navega al tab de Pagos
-                                  widget.onNavigateToPagos?.call();
-                                },
-                              );
-                            },
-                          ),
-
-                        const SizedBox(height: 48),
-                      ],
+                    // PRÓXIMA CLASE + SEMANA
+                    _AgendaSection(
+                      horariosHoy: _horariosHoy,
+                      primeraVez: asistidas == 0,
+                      onAgendar: () => widget.onNavigateToAgendar?.call(),
                     ),
-                  ),
+                    const SizedBox(height: 14),
+
+                    // RESUMEN DE CLASES
+                    ClassSummaryCard(
+                      asistidas: asistidas,
+                      agendadas: agendadas,
+                      noAsistidas: noAsistidas,
+                      onVerHistorial: widget.onNavigateToMisClases,
+                    ),
+                    const SizedBox(height: 14),
+
+                    // MI CAMINO (rango, progreso y racha)
+                    MiniCaminoCard(onTap: _abrirPerfil),
+
+                    // ÚLTIMOS 3 PAGOS (oculto en Fase 1 de acceso libre)
+                    if (!AppFlags.freeAccessPhase) ...[
+                      const SizedBox(height: 14),
+                      _Ultimos3PagosCard(
+                        pagos: ultimos3Pagos,
+                        onVerTodos: () => widget.onNavigateToPagos?.call(),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
+  }
+
+  void _abrirPerfil() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (context) => const PerfilPage()));
   }
 }
 
@@ -626,129 +606,6 @@ class _InfoChip extends StatelessWidget {
   }
 }
 
-// tarjetas métricas
-class _ResumenClasesRow extends StatelessWidget {
-  final int agendadas;
-  final int asistidas;
-  final int noAsistidas;
-
-  const _ResumenClasesRow({
-    required this.agendadas,
-    required this.asistidas,
-    required this.noAsistidas,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _ResumenBox(
-            label: 'Agendadas',
-            valor: agendadas,
-            background: Colors.amber.shade700,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _ResumenBox(
-            label: 'Asistidas',
-            valor: asistidas,
-            background: Colors.green.shade600,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _ResumenBox(
-            label: 'No Asistidas',
-            valor: noAsistidas,
-            background: Colors.red.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ResumenBox extends StatelessWidget {
-  final String label;
-  final int valor;
-  final Color background;
-
-  const _ResumenBox({
-    required this.label,
-    required this.valor,
-    required this.background,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Definir gradientes según el color
-    List<Color> gradientColors;
-    IconData icon;
-
-    // Comparación exacta: 'No Asistidas' también contiene 'Asistidas',
-    // por lo que un contains() la pintaría de verde.
-    if (label == 'Agendadas') {
-      gradientColors = [const Color(0xFFFBBF24), const Color(0xFFF59E0B)];
-      icon = Icons.event_available;
-    } else if (label == 'Asistidas') {
-      gradientColors = [const Color(0xFF10B981), const Color(0xFF059669)];
-      icon = Icons.check_circle;
-    } else {
-      gradientColors = [const Color(0xFFEF4444), const Color(0xFFDC2626)];
-      icon = Icons.cancel;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: gradientColors[1].withValues(alpha: 0.4),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 32),
-          const SizedBox(height: 10),
-          Text(
-            '$valor',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              height: 1,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // últimos 3 pagos
 class _Ultimos3PagosCard extends StatelessWidget {
   final List<Map<String, dynamic>> pagos;
@@ -916,141 +773,251 @@ class _Ultimos3PagosCard extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-// WIDGET: MIS CLASES DE HOY
+// WIDGET: CABECERA (saludo + logo) Y BOTÓN DE PERFIL
 // -----------------------------------------------------------------------------
-class _TodayClassesSection extends StatelessWidget {
-  /// Horarios de hoy, para saber si cada reserva es de la primera clase
-  /// del día (define la duración de la ventana de confirmación).
-  final List<String> horariosHoy;
+class _HeaderTitle extends StatelessWidget {
+  final String? nombre;
 
-  const _TodayClassesSection({this.horariosHoy = const []});
+  const _HeaderTitle({required this.nombre});
 
   @override
   Widget build(BuildContext context) {
-    final authVM = context.watch<AuthViewModel>();
-    final bookingVM = context.watch<BookingViewModel>();
-    final userId = authVM.currentUser?.uid;
+    final h = DateTime.now().hour;
+    final saludo = h < 12
+        ? 'Buenos días,'
+        : h < 20
+        ? 'Buenas tardes,'
+        : 'Buenas noches,';
+    final primerNombre = (nombre ?? '').trim().split(RegExp(r'\s+')).first;
+    final conNombre = primerNombre.isNotEmpty;
 
-    if (userId == null) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          children: const [
-            Icon(Icons.today, color: Colors.orangeAccent, size: 22),
-            SizedBox(width: 8),
-            Text(
-              'Mis Clases de Hoy',
-              style: TextStyle(
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: DashColors.orange.withValues(alpha: 0.9),
+              width: 2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: DashColors.orange.withValues(alpha: 0.45),
+                blurRadius: 22,
+              ),
+            ],
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/images/canvas.jpeg',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.fitness_center,
                 color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+                size: 22,
               ),
             ),
-          ],
+          ),
         ),
-        const SizedBox(height: 12),
-        StreamBuilder<List<Booking>>(
-          stream: bookingVM.getUserBookings(userId),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24.0),
-                  child: CircularProgressIndicator(color: Colors.orangeAccent),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                conNombre ? saludo : 'Bienvenido a',
+                style: TextStyle(fontSize: 13, color: DashColors.muted),
+              ),
+              Text(
+                conNombre ? primerNombre.toUpperCase() : 'AYUTTHAYA CAMP',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: dashDisplay(
+                  size: 25,
+                  weight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  height: 1.05,
                 ),
-              );
-            }
-
-            if (snapshot.hasError) {
-              return Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2A2A2A),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Error: ${snapshot.error}',
-                  style: const TextStyle(color: Colors.red),
-                ),
-              );
-            }
-
-            final allBookings = snapshot.data ?? [];
-
-            // Filtrar clases de hoy
-            final todayBookings = allBookings.where((booking) {
-              return booking.isToday() &&
-                  (booking.status == BookingStatus.confirmed ||
-                      booking.userConfirmedAttendance);
-            }).toList();
-
-            // Ordenar por hora
-            todayBookings.sort(
-              (a, b) => a.scheduleTime.compareTo(b.scheduleTime),
-            );
-
-            if (todayBookings.isEmpty) {
-              return Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2A2A2A),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.grey.withValues(alpha: 0.2),
-                    width: 1,
-                  ),
-                ),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 32.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.event_busy, size: 48, color: Colors.white24),
-                        SizedBox(height: 16),
-                        Text(
-                          'No tienes clases agendadas para hoy',
-                          style: TextStyle(color: Colors.white54, fontSize: 14),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            return Column(
-              children: todayBookings.map((booking) {
-                return _TodayClassCard(
-                  booking: booking,
-                  esPrimeraClaseDelDia: AttendanceWindow.esPrimeraClaseDelDia(
-                    booking.scheduleTime,
-                    horariosHoy,
-                  ),
-                  onConfirm: () async {
-                    final success = await bookingVM.confirmAttendance(
-                      booking.id!,
-                    );
-                    if (success && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Asistencia confirmada'),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                    }
-                  },
-                );
-              }).toList(),
-            );
-          },
+              ),
+            ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+class _ProfileButton extends StatelessWidget {
+  final String? photoUrl;
+  final VoidCallback onTap;
+
+  const _ProfileButton({required this.photoUrl, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    const fallback = Icon(
+      Icons.person_rounded,
+      color: Colors.white70,
+      size: 24,
+    );
+    return Tooltip(
+      message: 'Mi Perfil',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: DashColors.surface,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.14),
+              width: 1.5,
+            ),
+          ),
+          child: ClipOval(
+            child: (photoUrl == null || photoUrl!.isEmpty)
+                ? fallback
+                : Image.network(
+                    photoUrl!,
+                    fit: BoxFit.cover,
+                    width: 46,
+                    height: 46,
+                    errorBuilder: (context, error, stackTrace) => fallback,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// WIDGET: CLASE DESTACADA + MÁS CLASES DE HOY + SEMANA
+// Un solo stream de reservas alimenta las tres piezas.
+// -----------------------------------------------------------------------------
+class _AgendaSection extends StatefulWidget {
+  /// Horarios de hoy, para saber si cada reserva es de la primera clase
+  /// del día (define la duración de la ventana de confirmación).
+  final List<String> horariosHoy;
+  final bool primeraVez;
+  final VoidCallback onAgendar;
+
+  const _AgendaSection({
+    required this.horariosHoy,
+    required this.primeraVez,
+    required this.onAgendar,
+  });
+
+  @override
+  State<_AgendaSection> createState() => _AgendaSectionState();
+}
+
+class _AgendaSectionState extends State<_AgendaSection> {
+  Stream<List<Booking>>? _stream;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = context.read<AuthViewModel>().currentUser?.uid;
+    if (uid != null) {
+      _stream = context.read<BookingViewModel>().getUserBookings(uid);
+    }
+  }
+
+  Future<void> _confirmar(Booking booking) async {
+    final bookingVM = context.read<BookingViewModel>();
+    final success = await bookingVM.confirmAttendance(booking.id!);
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Asistencia confirmada'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = _stream;
+    if (stream == null) return const SizedBox.shrink();
+
+    return StreamBuilder<List<Booking>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          debugPrint('Error cargando reservas del inicio: ${snapshot.error}');
+          return const DashCard(
+            padding: EdgeInsets.all(20),
+            child: Text(
+              'No pudimos cargar tus clases. Desliza hacia abajo para reintentar.',
+              style: TextStyle(color: Colors.white70),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const DashCard(
+            child: SizedBox(
+              height: 200,
+              child: Center(
+                child: CircularProgressIndicator(color: DashColors.orange),
+              ),
+            ),
+          );
+        }
+
+        final todas = snapshot.data!;
+        final now = DateTime.now();
+        final agenda = agendaDeHoy(todas, now, horariosHoy: widget.horariosHoy);
+        final destacada = agenda.destacada;
+        final mostrar = destacada ?? proximaClase(todas, now);
+        final semana = semanaActual(
+          todas,
+          now,
+          horariosHoy: widget.horariosHoy,
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            NextClassHero(
+              booking: mostrar,
+              esHoy: destacada != null,
+              esPrimeraClaseDelDia: mostrar == null
+                  ? false
+                  : AttendanceWindow.esPrimeraClaseDelDia(
+                      mostrar.scheduleTime,
+                      widget.horariosHoy,
+                    ),
+              primeraVez: widget.primeraVez,
+              onConfirm: () => _confirmar(mostrar!),
+              onAgendar: widget.onAgendar,
+            ),
+            if (agenda.resto.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              DashLabel(
+                destacada != null ? 'Más clases de hoy' : 'Clases de hoy',
+              ),
+              const SizedBox(height: 10),
+              for (final b in agenda.resto)
+                _TodayClassCard(
+                  booking: b,
+                  esPrimeraClaseDelDia: AttendanceWindow.esPrimeraClaseDelDia(
+                    b.scheduleTime,
+                    widget.horariosHoy,
+                  ),
+                  onConfirm: () => _confirmar(b),
+                ),
+            ],
+            const SizedBox(height: 14),
+            WeekStrip(dias: semana),
+          ],
+        );
+      },
     );
   }
 }
@@ -1069,19 +1036,7 @@ class _TodayClassCard extends StatelessWidget {
     this.esPrimeraClaseDelDia = false,
   });
 
-  String _formatTime(String time24) {
-    final parts = time24.split(':');
-    final hour = int.parse(parts[0]);
-    final minute = parts[1];
-
-    if (hour < 12) {
-      return hour == 0 ? '12:$minute AM' : '$hour:$minute AM';
-    } else if (hour == 12) {
-      return '12:$minute PM';
-    } else {
-      return '${hour - 12}:$minute PM';
-    }
-  }
+  String _formatTime(String time24) => horaCorta(time24);
 
   Color _getStatusColor() {
     if (booking.status == BookingStatus.pendingApproval) return Colors.amber;
@@ -1140,8 +1095,8 @@ class _TodayClassCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF2A2A2A),
-        borderRadius: BorderRadius.circular(12),
+        color: DashColors.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: statusColor.withValues(alpha: 0.3),
           width: 1.5,

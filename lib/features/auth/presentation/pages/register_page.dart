@@ -1,35 +1,40 @@
 // lib/features/auth/presentation/pages/register_page.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:ayutthaya_camp/core/config/app_constants.dart';
 import 'package:ayutthaya_camp/core/services/auth_email_service.dart';
+import 'package:ayutthaya_camp/core/ui/dash_components.dart';
+import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import 'package:ayutthaya_camp/utils/validators.dart';
+import '../widgets/auth_form_utils.dart';
+import '../widgets/auth_logic.dart';
+import '../widgets/auth_password_requirements.dart';
+import '../widgets/auth_scaffold.dart';
+import '../widgets/auth_school_selector.dart';
+import '../widgets/auth_widgets.dart';
 
-// Modelo simple para School
-class School {
-  final String id;
-  final String name;
-
-  const School({required this.id, required this.name});
-
-  factory School.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
-    return School(id: doc.id, name: data['name'] ?? data['nombre'] ?? '');
-  }
-}
+// El modelo School vive junto al selector de escuela; se reexporta para no
+// cambiar quién lo importaba desde aquí.
+export '../widgets/auth_school_selector.dart' show School;
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  /// Firestore a usar (por defecto la instancia real). Solo se inyecta en
+  /// tests.
+  @visibleForTesting
+  final FirebaseFirestore? firestore;
+
+  const RegisterPage({super.key, this.firestore});
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage>
-    with SingleTickerProviderStateMixin {
+class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
+
+  FirebaseFirestore get _db => widget.firestore ?? FirebaseFirestore.instance;
 
   final _nombreCtrl = TextEditingController();
   final _apellidoCtrl = TextEditingController();
@@ -39,15 +44,16 @@ class _RegisterPageState extends State<RegisterPage>
   final _repeatPassCtrl = TextEditingController();
 
   // Keys por campo, en orden de aparición: permiten hacer scroll
-  // al primer campo inválido al presionar CREAR CUENTA.
-  final _nombreKey = GlobalKey<FormFieldState<String>>();
-  final _apellidoKey = GlobalKey<FormFieldState<String>>();
-  final _emailKey = GlobalKey<FormFieldState<String>>();
-  final _repeatEmailKey = GlobalKey<FormFieldState<String>>();
-  final _passKey = GlobalKey<FormFieldState<String>>();
-  final _repeatPassKey = GlobalKey<FormFieldState<String>>();
+  // al primer campo inválido al presionar CREAR CUENTA. Cada key envuelve a
+  // su DashTextField y [findFormFieldState] llega al FormField interno.
+  final _nombreKey = GlobalKey();
+  final _apellidoKey = GlobalKey();
+  final _emailKey = GlobalKey();
+  final _repeatEmailKey = GlobalKey();
+  final _passKey = GlobalKey();
+  final _repeatPassKey = GlobalKey();
 
-  late final List<GlobalKey<FormFieldState<String>>> _orderedFieldKeys = [
+  late final List<GlobalKey> _orderedFieldKeys = [
     _nombreKey,
     _apellidoKey,
     _emailKey,
@@ -64,23 +70,11 @@ class _RegisterPageState extends State<RegisterPage>
   School? _selectedSchool;
   String? _errorSchools;
 
-  late AnimationController _animationController;
-  late Animation<double> _fadeAnimation;
-
   @override
   void initState() {
     super.initState();
     _setupAuthPersistence();
     _cargarSchools();
-
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
-    );
-    _animationController.forward();
   }
 
   Future<void> _setupAuthPersistence() async {
@@ -102,7 +96,6 @@ class _RegisterPageState extends State<RegisterPage>
     _repeatEmailCtrl.dispose();
     _passCtrl.dispose();
     _repeatPassCtrl.dispose();
-    _animationController.dispose();
     super.dispose();
   }
 
@@ -113,9 +106,7 @@ class _RegisterPageState extends State<RegisterPage>
     });
     try {
       debugPrint('📚 Cargando escuelas desde Firestore...');
-      final snapshot = await FirebaseFirestore.instance
-          .collection('schools')
-          .get();
+      final snapshot = await _db.collection('schools').get();
       debugPrint('✅ Snapshot recibido: ${snapshot.docs.length} documentos');
 
       final items = snapshot.docs.map((doc) {
@@ -150,7 +141,7 @@ class _RegisterPageState extends State<RegisterPage>
       ];
 
       for (var school in schools) {
-        await FirebaseFirestore.instance.collection('schools').add({
+        await _db.collection('schools').add({
           ...school,
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -163,22 +154,16 @@ class _RegisterPageState extends State<RegisterPage>
       await _cargarSchools();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Escuelas creadas exitosamente'),
-            backgroundColor: Color(0xFF10B981),
-          ),
+        showAuthSnack(
+          context,
+          'Escuelas creadas exitosamente',
+          kind: AuthSnackKind.success,
         );
       }
     } catch (e) {
       debugPrint('❌ Error creando escuelas: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error creando escuelas: $e'),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
+        showAuthSnack(context, 'Error creando escuelas: $e');
       }
     } finally {
       if (mounted) setState(() => _loadingSchools = false);
@@ -187,7 +172,7 @@ class _RegisterPageState extends State<RegisterPage>
 
   void _scrollToFirstInvalidField() {
     for (final key in _orderedFieldKeys) {
-      if (key.currentState?.hasError ?? false) {
+      if (findFormFieldState(key.currentContext)?.hasError ?? false) {
         final ctx = key.currentContext;
         if (ctx != null) {
           Scrollable.ensureVisible(
@@ -209,12 +194,7 @@ class _RegisterPageState extends State<RegisterPage>
       return;
     }
     if (_selectedSchool == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona una escuela'),
-          backgroundColor: Color(0xFFEF4444),
-        ),
-      );
+      showAuthSnack(context, 'Selecciona una escuela');
       return;
     }
 
@@ -242,7 +222,7 @@ class _RegisterPageState extends State<RegisterPage>
       debugPrint('   School: $schoolId');
 
       try {
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        await _db.collection('users').doc(user.uid).set({
           'email': email,
           'searchKey': email.toLowerCase(),
           'name': '$nombre $apellido',
@@ -258,10 +238,7 @@ class _RegisterPageState extends State<RegisterPage>
         debugPrint('✅ Documento de usuario creado exitosamente');
 
         // Verificar que el documento se creó correctamente
-        final verifyDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
+        final verifyDoc = await _db.collection('users').doc(user.uid).get();
 
         if (!verifyDoc.exists) {
           throw Exception(
@@ -304,17 +281,12 @@ class _RegisterPageState extends State<RegisterPage>
       if (!mounted) return;
 
       // 5) Notificar y enviar al login
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            emailSent
-                ? 'Te enviamos un correo de verificación. Valídalo y luego inicia sesión.'
-                : 'Cuenta creada. Te enviamos el correo de verificación a tu email.',
-          ),
-          backgroundColor: emailSent
-              ? const Color(0xFF10B981)
-              : const Color(0xFFFF8534),
-        ),
+      showAuthSnack(
+        context,
+        emailSent
+            ? 'Te enviamos un correo de verificación. Valídalo y luego inicia sesión.'
+            : 'Cuenta creada. Te enviamos el correo de verificación a tu email.',
+        kind: emailSent ? AuthSnackKind.success : AuthSnackKind.warning,
       );
 
       Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
@@ -322,371 +294,172 @@ class _RegisterPageState extends State<RegisterPage>
       debugPrint(
         '❌ FirebaseAuthException en registro: ${e.code} - ${e.message}',
       );
-      final msg = switch (e.code) {
-        'email-already-in-use' =>
-          'Ese correo ya está registrado. Intenta iniciar sesión.',
-        'invalid-email' => 'El correo no es válido',
-        'weak-password' => 'La contraseña es muy débil',
-        'network-request-failed' =>
-          'Sin conexión. Revisa tu internet e intenta de nuevo.',
-        'too-many-requests' =>
-          'Demasiados intentos. Espera unos minutos e intenta de nuevo.',
-        _ => 'No se pudo crear la cuenta. Intenta de nuevo.',
-      };
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
+      if (mounted) showAuthSnack(context, registerErrorMessage(e.code));
     } catch (e) {
       debugPrint('❌ Error inesperado en registro: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo crear la cuenta. Intenta de nuevo.'),
-            backgroundColor: Color(0xFFEF4444),
-          ),
-        );
+        showAuthSnack(context, 'No se pudo crear la cuenta. Intenta de nuevo.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  /// Checklist en vivo de requisitos de contraseña: se marca en verde
-  /// a medida que se cumplen.
-  Widget _buildPasswordChecklist() {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _passCtrl,
-      builder: (context, value, _) {
-        final rules = [
-          (
-            'Mínimo ${Validators.passwordMinLength} caracteres',
-            Validators.passwordHasMinLength(value.text),
-          ),
-          (
-            'Al menos una mayúscula',
-            Validators.passwordHasUppercase(value.text),
-          ),
-          ('Letras y números', Validators.passwordIsAlphanumeric(value.text)),
-        ];
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: rules.map((rule) {
-            final (label, ok) = rule;
-            final color = ok
-                ? const Color(0xFF10B981)
-                : Colors.white.withValues(alpha: 0.4);
-            return Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                children: [
-                  Icon(
-                    ok ? Icons.check_circle : Icons.radio_button_unchecked,
-                    size: 16,
-                    color: color,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(label, style: TextStyle(fontSize: 12, color: color)),
-                ],
-              ),
-            );
-          }).toList(),
-        );
-      },
+  /// Campo del formulario envuelto en su [key]: permite ubicarlo para hacer
+  /// scroll al primer error y revalidar un campo en particular.
+  Widget _field(
+    GlobalKey key, {
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    IconData? icon,
+    Widget? suffix,
+    bool obscureText = false,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+    TextInputAction? textInputAction,
+    ValueChanged<String>? onChanged,
+  }) {
+    return KeyedSubtree(
+      key: key,
+      child: DashTextField(
+        controller: controller,
+        label: label,
+        hint: hint,
+        icon: icon,
+        suffix: suffix,
+        obscureText: obscureText,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        onChanged: onChanged,
+        validator: validator,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isSmallScreen = size.width < 600;
     final isFormBusy = _loading || _loadingSchools;
 
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0F0F0F), Color(0xFF1A1A1A), Color(0xFF0F0F0F)],
-            stops: [0.0, 0.5, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return Center(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isSmallScreen ? 24 : 32,
-                    vertical: 32,
-                  ),
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: isSmallScreen ? double.infinity : 500,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildHeader(context, isSmallScreen),
-                            SizedBox(height: isSmallScreen ? 32 : 40),
-                            _buildRegisterCard(
-                              context,
-                              isSmallScreen,
-                              isFormBusy,
-                            ),
-                            SizedBox(height: isSmallScreen ? 24 : 32),
-                            _buildFooter(context, isFormBusy),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+    return AuthScaffold(
+      child: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 16),
+            _buildRegisterCard(isFormBusy),
+            const SizedBox(height: 10),
+            AuthSwitchLink(
+              prefix: '¿Ya tienes cuenta?',
+              action: 'Inicia sesión',
+              onTap: isFormBusy
+                  ? null
+                  : () => Navigator.of(
+                      context,
+                    ).pushNamedAndRemoveUntil('/login', (r) => false),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isSmallScreen) {
+  Widget _buildHeader() {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: isSmallScreen ? 100 : 120,
-          height: isSmallScreen ? 100 : 120,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFFF6A00), width: 3),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFF6A00).withValues(alpha: 0.5),
-                blurRadius: 30,
-                spreadRadius: 5,
-              ),
-            ],
-          ),
-          child: ClipOval(
-            child: kIsWeb
-                ? Image.network(
-                    'images/canvas.jpeg',
-                    width: isSmallScreen ? 100 : 120,
-                    height: isSmallScreen ? 100 : 120,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFFFF6A00), Color(0xFFFF8534)],
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.fitness_center,
-                          size: 60,
-                          color: Colors.white,
-                        ),
-                      );
-                    },
-                  )
-                : Image.asset(
-                    'assets/images/canvas.jpeg',
-                    width: isSmallScreen ? 100 : 120,
-                    height: isSmallScreen ? 100 : 120,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFFFF6A00), Color(0xFFFF8534)],
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.fitness_center,
-                          size: 60,
-                          color: Colors.white,
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ),
-        SizedBox(height: isSmallScreen ? 20 : 24),
-        Text(
-          'ÚNETE A AYUTTHAYA',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: isSmallScreen ? 24 : 28,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2,
-            color: const Color(0xFFFF6A00),
-            shadows: const [Shadow(color: Color(0xFFFF6A00), blurRadius: 20)],
-          ),
-        ),
-        const SizedBox(height: 8),
+        const AuthLogo(size: 84),
+        const SizedBox(height: 12),
+        const AuthTitle('Únete a Ayutthaya', size: 34),
+        const SizedBox(height: 4),
         Text(
           'Crea tu cuenta de atleta',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1,
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
+          style: TextStyle(fontSize: 13.5, color: DashColors.muted),
         ),
       ],
     );
   }
 
-  Widget _buildRegisterCard(
-    BuildContext context,
-    bool isSmallScreen,
-    bool isFormBusy,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A).withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: const Color(0xFFFF6A00).withValues(alpha: 0.3),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFF6A00).withValues(alpha: 0.1),
-            blurRadius: 40,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.all(isSmallScreen ? 20 : 28),
+  Widget _buildRegisterCard(bool isFormBusy) {
+    const gap = SizedBox(height: 12);
+    return AuthCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Nombre y Apellido en fila
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Nombre',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFFF6A00),
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildTextField(
-                      controller: _nombreCtrl,
-                      fieldKey: _nombreKey,
-                      hint: 'Juan',
-                      icon: Icons.person_outline,
-                      validator: Validators.validateName,
-                      textInputAction: TextInputAction.next,
-                    ),
-                  ],
+                child: _field(
+                  _nombreKey,
+                  controller: _nombreCtrl,
+                  label: 'Nombre',
+                  hint: 'Juan',
+                  validator: Validators.validateName,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Apellido',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFFF6A00),
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    _buildTextField(
-                      controller: _apellidoCtrl,
-                      fieldKey: _apellidoKey,
-                      hint: 'Pérez',
-                      icon: Icons.badge_outlined,
-                      validator: Validators.validateName,
-                      textInputAction: TextInputAction.next,
-                    ),
-                  ],
+                child: _field(
+                  _apellidoKey,
+                  controller: _apellidoCtrl,
+                  label: 'Apellido',
+                  hint: 'Pérez',
+                  validator: Validators.validateName,
+                  textInputAction: TextInputAction.next,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          gap,
 
           // Email
-          _buildFieldLabel('Email'),
-          const SizedBox(height: 6),
-          _buildTextField(
+          _field(
+            _emailKey,
             controller: _emailCtrl,
-            fieldKey: _emailKey,
+            label: 'Email',
             hint: 'tu@email.com',
-            icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: Validators.validateEmail,
             onChanged: (_) {
               // Revalidar "Confirmar Email" si el usuario vuelve a editar este campo.
               if (_repeatEmailCtrl.text.isNotEmpty) {
-                _repeatEmailKey.currentState?.validate();
+                findFormFieldState(_repeatEmailKey.currentContext)?.validate();
               }
             },
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 16),
+          gap,
 
           // Confirmar Email
-          _buildFieldLabel('Confirmar Email'),
-          const SizedBox(height: 6),
-          _buildTextField(
+          _field(
+            _repeatEmailKey,
             controller: _repeatEmailCtrl,
-            fieldKey: _repeatEmailKey,
+            label: 'Confirmar email',
             hint: 'tu@email.com',
-            icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (v) => Validators.validateEmailMatch(v, _emailCtrl.text),
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 16),
+          gap,
 
           // Contraseña
-          _buildFieldLabel('Contraseña'),
-          const SizedBox(height: 6),
-          _buildTextField(
+          _field(
+            _passKey,
             controller: _passCtrl,
-            fieldKey: _passKey,
+            label: 'Contraseña',
             hint: '••••••••••',
-            icon: Icons.lock_outlined,
             obscureText: _obscurePassword,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: Colors.white.withValues(alpha: 0.5),
-                size: 20,
-              ),
+            suffix: AuthVisibilityToggle(
+              obscured: _obscurePassword,
               onPressed: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
             ),
@@ -694,34 +467,29 @@ class _RegisterPageState extends State<RegisterPage>
             onChanged: (_) {
               // Revalidar "Confirmar Contraseña" si el usuario vuelve a editarla.
               if (_repeatPassCtrl.text.isNotEmpty) {
-                _repeatPassKey.currentState?.validate();
+                findFormFieldState(_repeatPassKey.currentContext)?.validate();
               }
             },
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
 
-          // Checklist de requisitos en vivo
-          _buildPasswordChecklist(),
-          const SizedBox(height: 16),
+          // Requisitos en vivo: chips que se vuelven verdes al cumplirse
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: AuthPasswordRequirements(controller: _passCtrl),
+          ),
+          const SizedBox(height: 12),
 
           // Confirmar Contraseña
-          _buildFieldLabel('Confirmar Contraseña'),
-          const SizedBox(height: 6),
-          _buildTextField(
+          _field(
+            _repeatPassKey,
             controller: _repeatPassCtrl,
-            fieldKey: _repeatPassKey,
+            label: 'Confirmar contraseña',
             hint: '••••••••••',
-            icon: Icons.lock_outlined,
             obscureText: _obscureRepeatPassword,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscureRepeatPassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: Colors.white.withValues(alpha: 0.5),
-                size: 20,
-              ),
+            suffix: AuthVisibilityToggle(
+              obscured: _obscureRepeatPassword,
               onPressed: () => setState(
                 () => _obscureRepeatPassword = !_obscureRepeatPassword,
               ),
@@ -729,409 +497,31 @@ class _RegisterPageState extends State<RegisterPage>
             validator: (v) =>
                 Validators.validatePasswordMatch(v, _passCtrl.text),
           ),
-          const SizedBox(height: 16),
+          gap,
 
           // Selector de Escuela
-          _buildSchoolSelector(isFormBusy),
-
-          SizedBox(height: isSmallScreen ? 24 : 28),
+          AuthSchoolSelector(
+            loading: _loadingSchools,
+            error: _errorSchools,
+            schools: _schools,
+            selected: _selectedSchool,
+            busy: isFormBusy,
+            onChanged: (v) => setState(() => _selectedSchool = v),
+            onRetry: _cargarSchools,
+            onCreateDemo: _createDemoSchools,
+          ),
+          const SizedBox(height: 16),
 
           // Botón Crear Cuenta
-          SizedBox(
-            height: 56,
-            child: ElevatedButton(
-              onPressed: isFormBusy ? null : _onRegister,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF6A00),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(
-                  0xFFFF6A00,
-                ).withValues(alpha: 0.5),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: isFormBusy
-                  ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text(
-                      'CREAR CUENTA',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
-                      ),
-                    ),
-            ),
+          DashButton(
+            label: 'Crear cuenta',
+            height: 52,
+            fontSize: 19,
+            loading: isFormBusy,
+            onPressed: _onRegister,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildFieldLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFFFF6A00),
-        letterSpacing: 0.5,
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    GlobalKey<FormFieldState<String>>? fieldKey,
-    bool obscureText = false,
-    TextInputType? keyboardType,
-    String? Function(String?)? validator,
-    TextInputAction? textInputAction,
-    Widget? suffixIcon,
-    void Function(String)? onChanged,
-  }) {
-    return TextFormField(
-      key: fieldKey,
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onChanged: onChanged,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(
-          color: Colors.white.withValues(alpha: 0.3),
-          fontWeight: FontWeight.w400,
-          fontSize: 15,
-        ),
-        prefixIcon: Icon(icon, color: const Color(0xFFFF6A00), size: 20),
-        suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: const Color(0xFF0F0F0F),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: 0.1),
-            width: 1,
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.white.withValues(alpha: 0.1),
-            width: 1,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFFF6A00), width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
-        errorStyle: const TextStyle(fontSize: 12, height: 0.8),
-      ),
-      validator: validator,
-    );
-  }
-
-  Widget _buildSchoolSelector(bool isFormBusy) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildFieldLabel('Escuela'),
-        const SizedBox(height: 6),
-        if (_loadingSchools)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F0F0F),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Color(0xFFFF6A00),
-                    strokeWidth: 2,
-                  ),
-                ),
-                SizedBox(width: 12),
-                Text(
-                  'Cargando escuelas...',
-                  style: TextStyle(color: Colors.white, fontSize: 14),
-                ),
-              ],
-            ),
-          )
-        else if (_errorSchools != null)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFEF4444)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.error_outline,
-                      color: Color(0xFFEF4444),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _errorSchools!,
-                        style: const TextStyle(
-                          color: Color(0xFFEF4444),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _cargarSchools,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Reintentar'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFEF4444),
-                      side: const BorderSide(color: Color(0xFFEF4444)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_schools.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFF8534).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFF8534)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: Color(0xFFFF8534),
-                      size: 20,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'No hay escuelas disponibles',
-                      style: TextStyle(
-                        color: Color(0xFFFF8534),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Necesitas crear escuelas en Firestore primero.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _createDemoSchools,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Crear escuelas de ejemplo'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF8534),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          DropdownButtonFormField<School>(
-            initialValue: _selectedSchool,
-            dropdownColor: const Color(0xFF1A1A1A),
-            items: _schools
-                .map(
-                  (e) => DropdownMenuItem<School>(
-                    value: e,
-                    child: Text(
-                      e.name.isEmpty ? e.id : e.name,
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: isFormBusy
-                ? null
-                : (v) => setState(() => _selectedSchool = v),
-            decoration: InputDecoration(
-              hintText: 'Selecciona tu escuela',
-              hintStyle: TextStyle(
-                color: Colors.white.withValues(alpha: 0.3),
-                fontSize: 15,
-              ),
-              prefixIcon: const Icon(
-                Icons.school_outlined,
-                color: Color(0xFFFF6A00),
-                size: 20,
-              ),
-              filled: true,
-              fillColor: const Color(0xFF0F0F0F),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  width: 1,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  width: 1,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Color(0xFFFF6A00),
-                  width: 2,
-                ),
-              ),
-              errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Color(0xFFEF4444),
-                  width: 1,
-                ),
-              ),
-              focusedErrorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: Color(0xFFEF4444),
-                  width: 2,
-                ),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 14,
-              ),
-              errorStyle: const TextStyle(fontSize: 12, height: 0.8),
-            ),
-            validator: (v) => v == null ? 'Selecciona una escuela' : null,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildFooter(BuildContext context, bool isFormBusy) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Divider(
-                color: Colors.white.withValues(alpha: 0.2),
-                thickness: 1,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                '¿Ya tienes cuenta?',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Divider(
-                color: Colors.white.withValues(alpha: 0.2),
-                thickness: 1,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 52,
-          child: OutlinedButton(
-            onPressed: isFormBusy
-                ? null
-                : () => Navigator.of(
-                    context,
-                  ).pushNamedAndRemoveUntil('/login', (r) => false),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFFF6A00),
-              side: const BorderSide(color: Color(0xFFFF6A00), width: 2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: const Text(
-              'INICIAR SESIÓN',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

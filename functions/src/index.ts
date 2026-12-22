@@ -49,3 +49,26 @@ export {
   processScheduledNotifications,
   cleanupOldNotifications,
 } from "./functions/notifications";
+
+// ============================================================================
+// ASISTENCIA (recordatorio al terminar la clase y cierre automático)
+// ============================================================================
+export {closeAttendance} from "./functions/attendance";
+
+// ============================================================================
+// FOTO DE LA CLASE (quiénes pueden verla)
+// ============================================================================
+export {
+  onClassPhotoWritten,
+  onBookingAttendanceChanged,
+} from "./functions/classPhotos";
+
+// ============================================================================
+// NOTIFICACIONES A ADMINS (server-side: las reglas impiden que un alumno
+// lea `users`, por eso el fan-out no puede hacerse desde el cliente)
+// ============================================================================
+export {
+  notifyAdminsOnUserCreated,
+  notifyAdminsOnBookingCreated,
+  notifyAdminsOnPaymentCreated,
+} from "./functions/adminNotifications";

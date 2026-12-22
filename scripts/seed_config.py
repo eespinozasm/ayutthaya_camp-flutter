@@ -83,7 +83,7 @@ print()
 # ============================================
 print('[2/4] Creando payment_settings...')
 payment_settings = {
-    'enrollment_price': 30000,
+    'enrollment_price': 15000,
     'currency': 'CRC',
     'currency_symbol': '₡',
     'payment_methods': ['sinpe', 'transferencia', 'efectivo'],

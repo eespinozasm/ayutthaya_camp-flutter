@@ -43,10 +43,10 @@ class QaFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDuh9R5OWiOe7B-1VpfjM8zNB27qpYumAk',
-    appId: '1:691167888702:ios:12b8ca8e69df4991e2586f',
+    appId: '1:691167888702:ios:06eec3ae9438f76ce2586f',
     messagingSenderId: '691167888702',
     projectId: 'ayutthaya-camp-qa',
     storageBucket: 'ayutthaya-camp-qa.firebasestorage.app',
-    iosBundleId: 'com.ayutthaya.ayutthayaCamp',
+    iosBundleId: 'com.ayutthaya.ayutthayacamp',
   );
 }

@@ -5,20 +5,23 @@ import 'package:provider/provider.dart';
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/auth/presentation/pages/force_password_change_page.dart';
-import '../features/auth/presentation/widgets/session_guard.dart';
+import '../features/auth/presentation/widgets/session_home.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/beta_signup_page.dart';
 import '../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../features/dashboard/presentation/pages/main_nav_bar.dart';
-import '../features/admin/presentation/pages/admin_main_nav_bar.dart';
 import '../features/dashboard/presentation/viewmodels/dashboard_viewmodel.dart';
 import '../features/payments/viewmodels/payment_viewmodel.dart';
 import '../features/plans/viewmodels/plan_viewmodel.dart';
 import '../features/schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../features/bookings/viewmodels/booking_viewmodel.dart';
+import '../features/announcements/presentation/viewmodels/announcement_viewmodel.dart';
+import '../features/growth/presentation/viewmodels/growth_viewmodel.dart';
 
 import 'theme.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import '../core/ui/dash_system_ui.dart';
 
 class Routes {
   static const login = '/login';
@@ -64,12 +67,28 @@ class App extends StatelessWidget {
         ChangeNotifierProvider<BookingViewModel>(
           create: (_) => BookingViewModel(),
         ),
+
+        // Announcement ViewModel (Firebase directo)
+        ChangeNotifierProvider<AnnouncementViewModel>(
+          create: (_) => AnnouncementViewModel(),
+        ),
+
+        // Growth ViewModel (Mi Camino)
+        ChangeNotifierProvider<GrowthViewModel>(
+          create: (_) => GrowthViewModel(),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Ayutthaya',
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
+
+        // Barras del sistema transparentes con iconos claros (pantalla completa).
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: kDashSystemUiStyle,
+          child: child ?? const SizedBox.shrink(),
+        ),
 
         // Configuración de localización para español
         localizationsDelegates: const [
@@ -114,7 +133,7 @@ class _SplashDecider extends StatelessWidget {
         }
 
         // ✅ IMPORTANTE:
-        // Si está logeado → verifica rol
+        // Si está logeado → verifica rol (ver sessionHome)
         // - Admin → AdminMainNavBar
         // - Student → MainNavBar
         // Si NO está logeado → LoginPage
@@ -127,9 +146,7 @@ class _SplashDecider extends StatelessWidget {
           return const ForcePasswordChangePage();
         }
 
-        return vm.isAdmin
-            ? const SessionGuard(child: AdminMainNavBar())
-            : const SessionGuard(child: MainNavBar());
+        return sessionHome(vm);
       },
     );
   }

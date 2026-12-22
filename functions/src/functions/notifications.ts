@@ -13,6 +13,7 @@ import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
+import {collectTokens, sendToTokens} from "./fcmTokens";
 
 // ============================================================================
 // 1. Notificaciones inmediatas: se dispara al crear un doc en `notifications`
@@ -34,7 +35,25 @@ export const sendImmediateNotification = onDocumentCreated(
         logger.warn("Notificación ya enviada, omitiendo");
         return null;
       }
-      if (!notification.fcmToken) {
+
+      // Todos los dispositivos del usuario: docs nuevos traen `tokens`,
+      // los antiguos solo `fcmToken`; como último recurso se resuelve
+      // desde el doc del usuario.
+      let tokens: string[] = Array.isArray(notification.tokens) ?
+        notification.tokens.filter((t: unknown) => typeof t === "string") :
+        [];
+      if (tokens.length === 0 && notification.fcmToken) {
+        tokens = [String(notification.fcmToken)];
+      }
+      if (tokens.length === 0 && notification.userId) {
+        const userDoc = await admin
+          .firestore()
+          .collection("users")
+          .doc(String(notification.userId))
+          .get();
+        tokens = collectTokens(userDoc.data());
+      }
+      if (tokens.length === 0) {
         await snapshot.ref.update({
           sent: false,
           error: "Sin fcmToken",
@@ -43,39 +62,28 @@ export const sendImmediateNotification = onDocumentCreated(
         return null;
       }
 
-      const message: admin.messaging.Message = {
-        token: notification.fcmToken,
-        notification: {
-          title: notification.title,
-          body: notification.body,
-        },
+      const result = await sendToTokens({
+        userId: notification.userId,
+        tokens,
+        title: notification.title,
+        body: notification.body,
         data: notification.data || {},
-        android: {
-          notification: {
-            sound: "default",
-            channelId: "default",
-            priority: "high",
-          },
-        },
-        apns: {
-          payload: {
-            aps: {
-              sound: "default",
-              badge: 1,
-            },
-          },
-        },
-      };
+        channelId: "default",
+      });
 
-      const response = await admin.messaging().send(message);
-      logger.info("✅ Notificación enviada:", response);
+      if (result.successCount === 0) {
+        throw new Error(result.firstError ?? "Envío falló en todos los tokens");
+      }
+
+      const summary = `${result.successCount}/${tokens.length} dispositivos`;
+      logger.info("✅ Notificación enviada:", summary);
 
       await snapshot.ref.update({
         sent: true,
         sentAt: admin.firestore.FieldValue.serverTimestamp(),
-        response: response,
+        response: summary,
       });
-      return {success: true, messageId: response};
+      return {success: true, messageId: summary};
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       logger.error("❌ Error enviando notificación:", msg);
@@ -92,6 +100,15 @@ export const sendImmediateNotification = onDocumentCreated(
 // ============================================================================
 // 2. Recordatorios programados: corre cada minuto
 // ============================================================================
+
+/**
+ * Antes de la clase hay un solo aviso, el de 15 minutos. Las versiones 1.0.3
+ * y anteriores de la app siguen agendando también uno de 30.
+ */
+export const isRetiredReminder = (reminder: {
+  data?: {minutesBefore?: unknown};
+}): boolean => Number(reminder.data?.minutesBefore) === 30;
+
 export const processScheduledNotifications = onSchedule(
   {
     schedule: "* * * * *",
@@ -121,14 +138,23 @@ export const processScheduledNotifications = onSchedule(
       for (const doc of snapshot.docs) {
         const reminder = doc.data();
 
+        if (isRetiredReminder(reminder)) {
+          await doc.ref.update({
+            sent: true,
+            sentAt: admin.firestore.FieldValue.serverTimestamp(),
+            response: "Omitido: aviso de 30 minutos retirado",
+          });
+          continue;
+        }
+
         const userDoc = await admin
           .firestore()
           .collection("users")
           .doc(reminder.userId)
           .get();
 
-        const fcmToken = userDoc.exists ? userDoc.data()?.fcmToken : null;
-        if (!fcmToken) {
+        const tokens = userDoc.exists ? collectTokens(userDoc.data()) : [];
+        if (tokens.length === 0) {
           await doc.ref.update({
             sent: false,
             error: userDoc.exists ?
@@ -146,42 +172,28 @@ export const processScheduledNotifications = onSchedule(
           safeData[k] = String(v);
         }
 
-        const message: admin.messaging.Message = {
-          token: fcmToken,
-          notification: {
+        promises.push(
+          sendToTokens({
+            userId: reminder.userId,
+            tokens,
             title: reminder.title,
             body: reminder.body,
-          },
-          data: safeData,
-          android: {
-            notification: {
-              sound: "default",
-              channelId: "class_reminders",
-              priority: "high",
-            },
-          },
-          apns: {
-            payload: {
-              aps: {
-                sound: "default",
-                badge: 1,
-                category: "CLASS_REMINDER",
-              },
-            },
-          },
-        };
-
-        promises.push(
-          admin
-            .messaging()
-            .send(message)
-            .then((response) =>
-              doc.ref.update({
+            data: safeData,
+            channelId: "class_reminders",
+            category: "CLASS_REMINDER",
+          })
+            .then((result) => {
+              if (result.successCount === 0) {
+                throw new Error(
+                  result.firstError ?? "Envío falló en todos los tokens",
+                );
+              }
+              return doc.ref.update({
                 sent: true,
                 sentAt: admin.firestore.FieldValue.serverTimestamp(),
-                response: response,
-              }),
-            )
+                response: `${result.successCount}/${tokens.length} dispositivos`,
+              });
+            })
             .catch((error) =>
               doc.ref.update({
                 sent: false,

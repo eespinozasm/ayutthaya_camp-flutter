@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/feature_flags.dart';
+import '../../../../core/ui/dash_nav.dart';
+import '../../../../core/ui/dash_style.dart';
 import 'dashboard_page.dart';
 import 'agendar_page.dart';
 import 'mis_clases_page.dart';
@@ -41,8 +43,11 @@ class _MainNavBarState extends State<MainNavBar> {
           id: 'inicio',
           icon: Icons.home_rounded,
           label: 'Inicio',
-          pageBuilder: (_) =>
-              DashboardPage(onNavigateToPagos: () => _selectTabById('pagos')),
+          pageBuilder: (_) => DashboardPage(
+            onNavigateToPagos: () => _selectTabById('pagos'),
+            onNavigateToAgendar: () => _selectTabById('agendar'),
+            onNavigateToMisClases: () => _selectTabById('mis_clases'),
+          ),
         ),
       if (FeatureFlags.showAgendarTab)
         _NavTab(
@@ -93,145 +98,31 @@ class _MainNavBarState extends State<MainNavBar> {
     final selectedIndex = _selectedIndex.clamp(0, tabs.length - 1);
     final currentPage = tabs[selectedIndex].pageBuilder(context);
 
-    // Distribución simétrica alrededor del FAB central: mitad de los tabs
-    // visibles a la izquierda y mitad a la derecha.
-    final splitIndex = (tabs.length / 2).ceil();
-    final leftTabs = tabs.sublist(0, splitIndex);
-    final rightTabs = tabs.sublist(splitIndex);
+    final items = [
+      for (final tab in tabs) DashNavEntry(icon: tab.icon, label: tab.label),
+    ];
+    // En web no hay check-in QR (ver FeatureFlags). El escáner no es una
+    // pestaña sino una acción: va al centro de la fila.
+    if (FeatureFlags.enableQrCheckIn) {
+      items.insert(
+        (tabs.length / 2).ceil(),
+        DashNavEntry(
+          icon: Icons.qr_code_scanner_rounded,
+          label: 'Escanear',
+          onTap: _onQRPressed,
+        ),
+      );
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F0F),
+      backgroundColor: DashColors.bg,
+      // El contenido pasa por detrás de la isla flotante.
+      extendBody: true,
       body: currentPage,
-      // En web no hay check-in QR: sin FAB ni notch (ver FeatureFlags).
-      floatingActionButton: !FeatureFlags.enableQrCheckIn
-          ? null
-          : Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFF6A00), Color(0xFFFF8534)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFF6A00).withValues(alpha: 0.6),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
-                  ),
-                  BoxShadow(
-                    color: const Color(0xFFFF6A00).withValues(alpha: 0.3),
-                    blurRadius: 40,
-                    spreadRadius: 5,
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: _onQRPressed,
-                  borderRadius: BorderRadius.circular(35),
-                  child: const Center(
-                    child: Icon(
-                      Icons.qr_code_scanner,
-                      size: 36,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        color: const Color(0xFF1A1A1A),
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 10.0,
-        elevation: 8,
-        // Sin borde superior: una línea recta queda cortada por el notch del
-        // FAB. La separación visual la dan la elevation y el color del bar.
-        child: SizedBox(
-          height: 68,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (var i = 0; i < leftTabs.length; i++)
-                      _buildNavItem(
-                        tab: leftTabs[i],
-                        index: i,
-                        selectedIndex: selectedIndex,
-                      ),
-                  ],
-                ),
-              ),
-              // Espacio para el botón flotante QR
-              if (FeatureFlags.enableQrCheckIn) const SizedBox(width: 80),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (var i = 0; i < rightTabs.length; i++)
-                      _buildNavItem(
-                        tab: rightTabs[i],
-                        index: splitIndex + i,
-                        selectedIndex: selectedIndex,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required _NavTab tab,
-    required int index,
-    required int selectedIndex,
-  }) {
-    final isSelected = selectedIndex == index;
-    final itemColor = isSelected
-        ? const Color(0xFFFF6A00)
-        : Colors.white.withValues(alpha: 0.6);
-
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedIndex = index;
-        });
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(tab.icon, color: itemColor, size: isSelected ? 26 : 24),
-            const SizedBox(height: 2),
-            Text(
-              tab.label,
-              style: TextStyle(
-                color: itemColor,
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                height: 1.0,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+      bottomNavigationBar: DashFloatingNav(
+        items: items,
+        selectedIndex: selectedIndex,
+        onSelect: (index) => setState(() => _selectedIndex = index),
       ),
     );
   }

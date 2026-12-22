@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/services/chilean_holidays.dart';
+import '../../../../core/utils/student_accounts.dart';
 
 class AdminDashboardViewModel extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -112,11 +113,9 @@ class AdminDashboardViewModel extends ChangeNotifier {
       final today = DateTime(now.year, now.month, now.day);
 
       // Filtrar estudiantes
-      final students = docs.where((doc) {
-        final data = doc.data() as Map<String, dynamic>;
-        final role = data['role'] ?? 'student';
-        return role == 'student';
-      }).toList();
+      final students = docs
+          .where((doc) => esCuentaDeAlumno(doc.data() as Map<String, dynamic>))
+          .toList();
 
       // Usuarios pendientes (han pagado matrícula y esperan aprobación)
       pendingUsers = students.where((doc) {
@@ -218,6 +217,9 @@ class AdminDashboardViewModel extends ChangeNotifier {
         final data = booking.data() as Map<String, dynamic>;
         final scheduleId = data['scheduleId'] as String;
         final status = data['status'] ?? 'confirmed';
+
+        // Una reserva cancelada no ocupa cupo.
+        if (status == 'cancelled') continue;
 
         if (!tempScheduleStats.containsKey(scheduleId)) {
           tempScheduleStats[scheduleId] = {

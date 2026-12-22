@@ -1,5 +1,7 @@
-Mejoras en la gestión de clases y asistencia:
-- Confirmación de asistencia con aprobación del instructor.
-- Historial de clases por alumno en el panel de administración.
-- Reportes de asistencia y ocupación corregidos.
+Novedades de esta versión:
+- Nuevo diseño de la app, más simple y moderno.
+- Confirma tu asistencia al terminar la clase y suma tu progreso en Mi Camino.
+- Foto de la clase: revive el entrenamiento del día desde la app.
+- Campana de notificaciones con los avisos del gimnasio.
+- Recordatorios de clase y avisos de asistencia mejorados.
 - Correcciones generales de estabilidad.

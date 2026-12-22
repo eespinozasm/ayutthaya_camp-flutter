@@ -5,11 +5,21 @@ import '../../../core/services/attendance_window.dart';
 
 enum BookingStatus {
   confirmed, // Reserva agendada
-  pendingApproval, // Alumno confirmó por app; espera aprobación del admin
-  attended, // Asistencia validada (check-in QR o aprobación del admin)
+  pendingApproval, // Solo versiones antiguas: el servidor la pasa a attended
+  attended, // Asistió (confirmó en la app, QR o la marcó un admin)
   cancelled, // Usuario canceló
-  noShow, // No asistió (no confirmó dentro de la ventana)
-  rejected, // Admin rechazó la confirmación del alumno
+  noShow, // No asistió (no confirmó a tiempo o la marcó un admin)
+  rejected, // Solo datos antiguos: equivale a noShow
+}
+
+/// Cómo se registró una asistencia (`attendedVia`). El QR y el admin prueban
+/// que el alumno estuvo; el botón de la app, no.
+class AttendedVia {
+  AttendedVia._();
+
+  static const app = 'app';
+  static const qr = 'qr';
+  static const admin = 'admin';
 }
 
 class Booking {
@@ -31,6 +41,8 @@ class Booking {
   final String? attendedBy; // Admin que marcó asistencia
   final DateTime? attendanceConfirmedAt; // Cuando el alumno confirmó asistencia
   final bool userConfirmedAttendance; // Si el usuario confirmó su asistencia
+  final String? attendedVia; // Ver [AttendedVia]; null en datos antiguos
+  final String? addedBy; // Admin que lo agregó a la clase sin reserva
 
   Booking({
     this.id,
@@ -51,6 +63,8 @@ class Booking {
     this.attendedBy,
     this.attendanceConfirmedAt,
     this.userConfirmedAttendance = false,
+    this.attendedVia,
+    this.addedBy,
   });
 
   // Convert to Map for Firestore
@@ -77,6 +91,8 @@ class Booking {
           ? Timestamp.fromDate(attendanceConfirmedAt!)
           : null,
       'userConfirmedAttendance': userConfirmedAttendance,
+      if (attendedVia != null) 'attendedVia': attendedVia,
+      if (addedBy != null) 'addedBy': addedBy,
     };
   }
 
@@ -128,6 +144,8 @@ class Booking {
           ? (data['attendanceConfirmedAt'] as Timestamp).toDate()
           : null,
       userConfirmedAttendance: data['userConfirmedAttendance'] ?? false,
+      attendedVia: data['attendedVia'],
+      addedBy: data['addedBy'],
     );
   }
 
@@ -171,6 +189,8 @@ class Booking {
     String? attendedBy,
     DateTime? attendanceConfirmedAt,
     bool? userConfirmedAttendance,
+    String? attendedVia,
+    String? addedBy,
   }) {
     return Booking(
       id: id ?? this.id,
@@ -193,6 +213,8 @@ class Booking {
           attendanceConfirmedAt ?? this.attendanceConfirmedAt,
       userConfirmedAttendance:
           userConfirmedAttendance ?? this.userConfirmedAttendance,
+      attendedVia: attendedVia ?? this.attendedVia,
+      addedBy: addedBy ?? this.addedBy,
     );
   }
 
@@ -248,7 +270,7 @@ class Booking {
     if (status == BookingStatus.cancelled) return 'Cancelada';
     if (status == BookingStatus.attended) return 'Asistió';
     if (status == BookingStatus.noShow) return 'No asistió';
-    if (status == BookingStatus.pendingApproval) return 'Esperando aprobación';
+    if (status == BookingStatus.pendingApproval) return 'Asistencia confirmada';
     if (status == BookingStatus.rejected) return 'Confirmación rechazada';
 
     if (userConfirmedAttendance) return 'Asistencia confirmada';

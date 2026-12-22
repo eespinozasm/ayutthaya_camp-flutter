@@ -59,6 +59,21 @@ service firebase.storage {
     }
 
     // ============================================
+    // CLASS PHOTOS - Foto de cada clase
+    // ============================================
+    // Los alumnos no leen de aquí: abren la URL que guarda class_photos en
+    // Firestore, visible solo para quienes asistieron.
+    match /class_photos/{fileName} {
+      allow read, delete: if request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+
+      allow create, update: if request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // ============================================
     // Denegar todo lo demás
     // ============================================
     match /{allPaths=**} {

@@ -85,9 +85,12 @@ service cloud.firestore {
       // - Admin puede leer todo
       allow read: if request.auth != null;
 
-      // Crear: usuario autenticado (debe ser su propia reserva)
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
+      // Crear: el usuario su propia reserva, o un admin al agregar a un
+      // alumno que fue a la clase sin reservar
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
 
       // Actualizar: el usuario dueño o admin
       allow update: if request.auth != null && (
@@ -150,6 +153,31 @@ service cloud.firestore {
       allow read: if true;
 
       // Escritura: solo admins
+      allow write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ============================================
+    // ANNOUNCEMENTS - Anuncios de admins a alumnos
+    // Lectura autenticada; crear/desactivar solo admin.
+    // ============================================
+    match /announcements/{announcementId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow delete: if false;
+    }
+
+    // ============================================
+    // CLASS_PHOTOS - Foto de cada clase
+    // La suben los admins. La ven ellos y quienes asistieron; `attendees` lo
+    // mantiene una Cloud Function a partir de las reservas.
+    // ============================================
+    match /class_photos/{photoId} {
+      allow read: if request.auth != null && (
+        request.auth.uid in resource.data.attendees ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
       allow write: if request.auth != null &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }

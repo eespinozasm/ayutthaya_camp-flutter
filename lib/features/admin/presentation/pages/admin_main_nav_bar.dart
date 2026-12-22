@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/ui/dash_nav.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../widgets/admin_home_logic.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_alumnos_page.dart';
 import 'admin_pagos_page.dart';
@@ -41,7 +43,13 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
         id: 'inicio',
         icon: Icons.dashboard_outlined,
         label: 'Inicio',
-        pageBuilder: (_) => const AdminDashboardPage(),
+        pageBuilder: (_) => AdminDashboardPage(
+          onNavigate: (destino) => switch (destino) {
+            AdminHomeDestino.pagos => _navigateToPagos(),
+            AdminHomeDestino.alumnos => _selectTabById('alumnos'),
+            AdminHomeDestino.clases => _selectTabById('clases'),
+          },
+        ),
       ),
       _AdminNavItem(
         id: 'alumnos',
@@ -78,6 +86,15 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
     ];
   }
 
+  void _selectTabById(String id) {
+    final isAdmin = context.read<AuthViewModel>().isAdmin;
+    final index = _navItemsFor(isAdmin).indexWhere((item) => item.id == id);
+    if (index == -1) return;
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
   void _navigateToPagos() {
     final isAdmin = context.read<AuthViewModel>().isAdmin;
     final items = _navItemsFor(isAdmin);
@@ -97,24 +114,15 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F0F),
-      body: SafeArea(child: currentPage),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: (idx) {
-          setState(() {
-            _selectedIndex = idx;
-          });
-        },
-        backgroundColor: const Color(0xFF1A1A1A),
-        selectedItemColor: const Color(0xFFFF6A00),
-        unselectedItemColor: Colors.white70,
-        type: BottomNavigationBarType.fixed,
-        selectedFontSize: 12,
-        unselectedFontSize: 11,
+      extendBody: true,
+      body: SafeArea(bottom: false, child: currentPage),
+      bottomNavigationBar: DashFloatingNav(
         items: [
           for (final item in items)
-            BottomNavigationBarItem(icon: Icon(item.icon), label: item.label),
+            DashNavEntry(icon: item.icon, label: item.label),
         ],
+        selectedIndex: selectedIndex,
+        onSelect: (i) => setState(() => _selectedIndex = i),
       ),
     );
   }

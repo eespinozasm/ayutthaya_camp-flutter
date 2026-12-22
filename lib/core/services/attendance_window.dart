@@ -3,7 +3,11 @@
 /// Regla de negocio: el botón "Confirmar Asistencia" se habilita desde
 /// [aperturaAntes] antes del inicio de la clase y hasta [gracia] después
 /// de su término. La primera clase del día dura 60 minutos; todas las
-/// demás, 90. Ej: clase de 18:00 (no primera) → ventana 17:45–19:45.
+/// demás, 90. Ej: clase de 18:00 (no primera) → ventana 17:45–19:50.
+///
+/// Vale igual para el botón de la app y para el QR. Al cerrarse, la Cloud
+/// Function `closeAttendance` marca la reserva como no asistida: si cambia un
+/// valor aquí hay que cambiarlo también en functions/src/functions/attendance.ts.
 class AttendanceWindow {
   AttendanceWindow._();
 
@@ -11,7 +15,7 @@ class AttendanceWindow {
   static const Duration aperturaAntes = Duration(minutes: 15);
 
   /// Gracia después del término de la clase.
-  static const Duration gracia = Duration(minutes: 15);
+  static const Duration gracia = Duration(minutes: 20);
 
   /// La primera clase del día dura 1 hora.
   static const Duration duracionPrimeraClase = Duration(minutes: 60);

@@ -6,11 +6,16 @@ import '../../../schedules/models/class_schedule.dart';
 import '../../../schedules/models/schedule_override.dart';
 import '../../../schedules/services/schedule_override_service.dart';
 import '../../../../core/services/chilean_holidays.dart';
+import '../../../../core/utils/student_accounts.dart';
+import '../../../class_photos/models/class_photo.dart';
+import '../../../class_photos/services/class_photo_service.dart';
+import '../widgets/admin_alumnos_logic.dart';
 
 class AdminClasesViewModel extends ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final ScheduleOverrideService _overrideService = ScheduleOverrideService();
+  final ClassPhotoService _photoService = ClassPhotoService();
 
   DateTime _selectedDate = DateTime.now();
   DateTime get selectedDate => _selectedDate;
@@ -284,6 +289,7 @@ class AdminClasesViewModel extends ChangeNotifier {
         'status': BookingStatus.attended.name,
         'attendedAt': FieldValue.serverTimestamp(),
         'attendedBy': adminId,
+        'attendedVia': AttendedVia.admin,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
@@ -317,38 +323,77 @@ class AdminClasesViewModel extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Aprobar / rechazar confirmaciones pendientes (pendingApproval)
+  // Agregar a la clase a un alumno registrado que fue sin reservar
   // ---------------------------------------------------------------------------
 
-  /// Aprobar la confirmación del alumno: pasa a attended y cuenta para el
-  /// ranking (equivalente a marcar asistencia manualmente).
-  Future<void> approveAttendance(String bookingId) => markAttendance(bookingId);
+  /// Alumnos registrados, por nombre.
+  Future<List<AlumnoItem>> getAlumnos() async {
+    final snapshot = await _firestore
+        .collection('users')
+        .where(filtroCuentasDeAlumno())
+        .get();
+    return buildAlumnos(snapshot.docs.map((d) => MapEntry(d.id, d.data())))
+      ..sort(
+        (a, b) =>
+            normalizeSearchText(a.name).compareTo(normalizeSearchText(b.name)),
+      );
+  }
 
-  /// Rechazar la confirmación del alumno: pasa a rejected (no cuenta como
-  /// asistencia). Se registra qué admin decidió en attendedBy.
-  Future<void> rejectAttendance(String bookingId) async {
-    try {
-      debugPrint('🔄 Rechazando confirmación: $bookingId');
-
-      final adminId = _auth.currentUser?.uid ?? 'unknown';
-
-      await _firestore.collection('bookings').doc(bookingId).update({
-        'status': BookingStatus.rejected.name,
-        'attendedBy': adminId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      debugPrint('✅ Confirmación rechazada');
-    } catch (e) {
-      debugPrint('❌ Error rechazando confirmación: $e');
-      rethrow;
-    }
+  /// Crea la reserva ya asistida en la fecha seleccionada.
+  Future<void> addAttendee(ClassSchedule schedule, AlumnoItem alumno) async {
+    final adminId = _auth.currentUser?.uid ?? 'unknown';
+    final now = DateTime.now();
+    await _firestore
+        .collection('bookings')
+        .add(
+          Booking(
+            userId: alumno.id,
+            userName: alumno.name,
+            userEmail: alumno.rawEmail,
+            scheduleId: schedule.id!,
+            scheduleTime: schedule.time,
+            scheduleType: schedule.type,
+            instructor: schedule.instructor,
+            classDate: DateTime(
+              _selectedDate.year,
+              _selectedDate.month,
+              _selectedDate.day,
+            ),
+            status: BookingStatus.attended,
+            createdAt: now,
+            attendedAt: now,
+            attendedBy: adminId,
+            attendedVia: AttendedVia.admin,
+            addedBy: adminId,
+          ).toMap(),
+        );
   }
 
   // ---------------------------------------------------------------------------
-  // Confirmar como asistidos a todos los alumnos sin decisión.
-  // La asistencia es DEFINITIVA: los estados ya decididos (attended, noShow,
-  // rejected, cancelled) no se tocan y no existe operación de reversión.
+  // Foto de la clase
+  // ---------------------------------------------------------------------------
+  Stream<ClassPhoto?> getClassPhoto(String scheduleId, DateTime date) =>
+      _photoService.watch(scheduleId, date);
+
+  Future<void> uploadClassPhoto(
+    ClassSchedule schedule,
+    DateTime date,
+    Uint8List bytes,
+    String contentType,
+  ) => _photoService.upload(
+    schedule: schedule,
+    date: date,
+    bytes: bytes,
+    contentType: contentType,
+    admin: _auth.currentUser!,
+  );
+
+  Future<void> removeClassPhoto(ClassPhoto photo) =>
+      _photoService.remove(photo);
+
+  // ---------------------------------------------------------------------------
+  // Confirmar como asistidos a todos los alumnos sin marcar. Los ya marcados
+  // (attended, noShow) y las canceladas no se tocan.
   // ---------------------------------------------------------------------------
   Future<void> markAllAttended(List<Booking> bookings) async {
     try {
@@ -368,6 +413,7 @@ class AdminClasesViewModel extends ChangeNotifier {
             'status': BookingStatus.attended.name,
             'attendedAt': FieldValue.serverTimestamp(),
             'attendedBy': adminId,
+            'attendedVia': AttendedVia.admin,
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }

@@ -125,7 +125,12 @@ jobs:
     name: Build iOS
     runs-on: macos-15
     needs: code-quality
-    timeout-minutes: 30
+    timeout-minutes: 45
+    # Mismo grupo que Release iOS: se turnan el runner macOS en vez de
+    # competir (GitHub cancelaba al que quedaba esperando runner).
+    concurrency:
+      group: macos-build
+      cancel-in-progress: false
 
     steps:
       - name: Checkout code

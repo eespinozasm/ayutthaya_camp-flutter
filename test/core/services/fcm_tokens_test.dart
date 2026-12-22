@@ -103,6 +103,14 @@ void main() {
       expect(data['email'], 'u1@t.com');
       expect((data['fcmTokens'] as Map).keys, ['tokA']);
     });
+
+    test('no crea un doc parcial (sin rol) si el usuario no existe', () async {
+      final fake = FakeFirebaseFirestore();
+
+      await savePushDiag(fake, userId: 'u1', diag: {'platform': 'web'});
+
+      expect((await fake.collection('users').doc('u1').get()).exists, false);
+    });
   });
 
   group('createPushForUser', () {

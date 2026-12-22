@@ -48,9 +48,12 @@ Future<void> savePushDiag(
   required Map<String, dynamic> diag,
 }) async {
   try {
-    await firestore.collection('users').doc(userId).set({
+    // update y no set con merge: al iniciar sesión el doc puede no estar aún en
+    // la caché local, y el merge dejaría ahí uno parcial, sin `role`, que
+    // AuthViewModel leería como alumno aunque la cuenta sea admin.
+    await firestore.collection('users').doc(userId).update({
       'pushDiag': {...diag, 'at': FieldValue.serverTimestamp()},
-    }, SetOptions(merge: true));
+    });
   } catch (_) {
     // Si ni esto se puede escribir, el problema es Firestore/sesión y se
     // nota por la AUSENCIA de pushDiag.

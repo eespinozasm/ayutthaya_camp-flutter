@@ -2,6 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Las versiones ≤1.2.0 pueden intentar crear de nuevo un perfil que ya
+    // existe y borrar sus datos (a un admin, hasta el rol). Se nota porque
+    // cambia createdAt. Durante el registro sí se escribe dos veces.
+    function recreaUnPerfilExistente() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['createdAt']) &&
+        resource.data.get('createdAt', timestamp.date(2000, 1, 1)) <=
+          request.time - duration.value(10, 'm');
+    }
+
     // ============================================
     // SCHOOLS - Lectura pública para registro
     // ============================================
@@ -38,21 +48,12 @@ service cloud.firestore {
       // tocar rol ni vencimiento. De la membresía solo puede pasar a
       // 'inactive' (plan vencido) o 'pending' (subió su matrícula): activarla
       // es del flujo de aprobación del admin.
-      allow update: if request.auth != null && (
+      allow update: if request.auth != null && !recreaUnPerfilExistente() && (
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
         (
           request.auth.uid == userId &&
           !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['role', 'expirationDate']) &&
-          // Las versiones ≤1.2.0 pueden intentar crear de nuevo un perfil que
-          // ya existe y borrar sus datos: se nota porque cambia createdAt.
-          // Durante el registro sí se escribe dos veces.
-          (
-            !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['createdAt']) ||
-            resource.data.get('createdAt', timestamp.date(2000, 1, 1)) >
-              request.time - duration.value(10, 'm')
-          ) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['membershipStatus']) ||

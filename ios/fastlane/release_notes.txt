@@ -1,3 +1,8 @@
 Novedades de esta versión:
+- Nuevo diseño de la app, más simple y moderno.
 - Recorrido guiado: la primera vez que abres la app te muestra para qué sirve cada parte. Puedes repetirlo desde tu perfil, en Ajustes.
-- Correcciones generales de estabilidad.
+- Confirma tu asistencia al terminar la clase y suma tu progreso en Mi Camino.
+- Foto de la clase: revive el entrenamiento del día desde la app.
+- Anuncios y campana de notificaciones con los avisos del gimnasio.
+- Notificaciones más confiables: llegan a todos tus dispositivos.
+- Inicio de sesión más estable y correcciones generales.

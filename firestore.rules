@@ -2,6 +2,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Interruptor de los cobros: config/payment_settings.charging_enabled
+    function cobrosActivos() {
+      let ruta = /databases/$(database)/documents/config/payment_settings;
+      return exists(ruta) && get(ruta).data.get('charging_enabled', false);
+    }
+
+    // Solo los cambian las Cloud Functions: lo que compró un pago y quién es
+    // dueño o coach (classVisibility decide quién aprueba pagos).
+    function cambiaCamposDelServidor() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'expirationDate', 'planId', 'planName', 'planDisplayName',
+        'classesPerMonth', 'enrollmentDate', 'lastPaymentDate',
+        'lastPaymentId', 'classVisibility'
+      ]);
+    }
+
     // ============================================
     // SCHOOLS - Lectura pública para registro
     // ============================================
@@ -31,19 +47,29 @@ service cloud.firestore {
       // Crear: solo al registrarse (crear propio documento), siempre como
       // alumno. Los admins se crean con la Cloud Function createAdminUser
       // (Admin SDK, no pasa por estas reglas) o desde la consola.
+      // Con los cobros activos nace sin membresía.
       allow create: if request.auth.uid == userId &&
-        request.resource.data.role == 'student';
+        request.resource.data.role == 'student' &&
+        !request.resource.data.keys()
+          .hasAny(['expirationDate', 'planId', 'classVisibility']) &&
+        (
+          !cobrosActivos() ||
+          request.resource.data.get('membershipStatus', 'none') == 'none'
+        );
 
-      // Actualizar: admin cualquier doc; el propio usuario el suyo, pero sin
-      // tocar rol ni vencimiento. De la membresía solo puede pasar a
-      // 'inactive' (plan vencido) o 'pending' (subió su matrícula): activarla
-      // es del flujo de aprobación del admin.
-      allow update: if request.auth != null && (
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+      // Actualizar: admin cualquier doc; el propio usuario el suyo, sin tocar
+      // su rol. La membresía la activan los pagos: aquí el usuario solo puede
+      // pasar a 'inactive' (plan vencido) o 'pending' (versiones ≤1.2.0).
+      allow update: if request.auth != null && !cambiaCamposDelServidor() && (
+        (
+          !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['membershipStatus']) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        ) ||
         (
           request.auth.uid == userId &&
           !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'expirationDate']) &&
+            .hasAny(['role']) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['membershipStatus']) ||
@@ -130,15 +156,9 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Crear: usuario autenticado (debe ser su propio pago)
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
-
-      // Actualizar: solo admin (para aprobar/rechazar pagos)
-      allow update: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-
-      allow delete: if false;  // No permitir eliminar pagos
+      // Escribir: solo las Cloud Functions de pagos (Admin SDK, no pasa por
+      // estas reglas). Validan quién aprueba y calculan el monto.
+      allow write: if false;
     }
 
     // ============================================

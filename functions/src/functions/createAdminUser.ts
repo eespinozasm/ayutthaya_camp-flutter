@@ -13,6 +13,7 @@ import * as crypto from "crypto";
 import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {logger} from "firebase-functions";
 import {isValidEmail} from "../email/resendService";
+import {receivesOwnerAlerts} from "./adminNotifications";
 
 interface CreateAdminUserRequest {
   nombre: string;
@@ -118,6 +119,9 @@ export const createAdminUser = onCall<
         role: "admin",
         schoolId,
         membershipStatus: "active",
+        // Un coach no puede crear a alguien con más permisos que él: los
+        // dueños ('all') aprueban pagos.
+        classVisibility: receivesOwnerAlerts(callerDoc.data()) ? "all" : "own",
         mustChangePassword: true,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),

@@ -159,11 +159,20 @@ export const notifyAdminsOnPaymentCreated = onDocumentCreated(
     if (!snapshot) return;
 
     const payment = snapshot.data();
+    // Los que registra un dueño ya nacen aprobados: no hay nada que revisar.
+    if (payment.status !== "pending") return;
+
     const typeText = payment.type === "enrollment" ? "Matrícula" : "Mensualidad";
+    const plan = payment.enrollmentPlan ?? payment.plan;
+    const cash = payment.method === "cash";
     const count = await notifyAdmins({
       ownersOnly: true,
-      title: "💳 Nuevo Comprobante de Pago",
-      body: `${payment.userName} subió comprobante de ${typeText} - Plan: ${payment.plan}`,
+      title: cash ?
+        "💵 Pago en efectivo por confirmar" :
+        "💳 Nuevo Comprobante de Pago",
+      body: cash ?
+        `${payment.userName} pagará en efectivo - ${typeText}: ${plan}` :
+        `${payment.userName} subió comprobante de ${typeText} - Plan: ${plan}`,
       data: {
         type: "new_payment",
         paymentId: event.params.paymentId,

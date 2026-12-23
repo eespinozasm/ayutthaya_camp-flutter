@@ -51,6 +51,16 @@ export {
 } from "./functions/notifications";
 
 // ============================================================================
+// PAGOS (única vía para escribir `payments`)
+// ============================================================================
+export {
+  requestPayment,
+  registerPayment,
+  reviewPayment,
+  voidPayment,
+} from "./functions/payments";
+
+// ============================================================================
 // ASISTENCIA (recordatorio al terminar la clase y cierre automático)
 // ============================================================================
 export {closeAttendance} from "./functions/attendance";

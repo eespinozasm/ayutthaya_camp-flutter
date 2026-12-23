@@ -15,6 +15,8 @@ import '../../../notifications/presentation/alumno_notificaciones.dart';
 import '../../../onboarding/onboarding_tours.dart';
 import '../../domain/dashboard_logic.dart';
 import '../widgets/class_summary_card.dart';
+import '../widgets/dashboard_plan_card.dart';
+import '../widgets/dashboard_top_bar.dart';
 import 'package:ayutthaya_camp/core/ui/coach_tour.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import '../widgets/mini_camino_card.dart';
@@ -165,51 +167,19 @@ class _DashboardPageState extends State<DashboardPage> {
 
     return Scaffold(
       backgroundColor: DashColors.bg,
-      appBar: AppBar(
-        backgroundColor: DashColors.bg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        toolbarHeight: 72,
-        titleSpacing: 20,
-        title: _HeaderTitle(nombre: vm.nombreAlumno),
-        actions: [
-          if (_isRefreshing)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8.0),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: DashColors.orange,
-                ),
+      appBar: DashboardTopBar(
+        nombre: vm.nombreAlumno,
+        actualizando: _isRefreshing,
+        campana: uid == null
+            ? null
+            : TourTarget(
+                id: TourIds.campana,
+                child: AlumnoNotificacionesBell(uid: uid),
               ),
-            ),
-          // Indicador de estado de membresía (oculto en Fase 1 de acceso libre)
-          if (!AppFlags.freeAccessPhase) ...[
-            _MembershipStatusChip(
-              estaActivo: estaActivo,
-              membershipStatus: vm.membershipStatus,
-              onTap: () {
-                widget.onNavigateToPagos?.call();
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (uid != null) ...[
-            TourTarget(
-              id: TourIds.campana,
-              child: AlumnoNotificacionesBell(uid: uid),
-            ),
-            const SizedBox(width: 4),
-          ],
-          TourTarget(
-            id: TourIds.perfil,
-            child: _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
-          ),
-          const SizedBox(width: 20),
-        ],
+        perfil: TourTarget(
+          id: TourIds.perfil,
+          child: _ProfileButton(photoUrl: vm.photoUrl, onTap: _abrirPerfil),
+        ),
       ),
       body: SafeArea(
         bottom: false,
@@ -247,10 +217,13 @@ class _DashboardPageState extends State<DashboardPage> {
 
                     // HEADER DEL PLAN (oculto en Fase 1 de acceso libre)
                     if (!AppFlags.freeAccessPhase) ...[
-                      _PlanHeader(
+                      DashboardPlanCard(
                         planNombre: planNombre,
                         clasesRestantes: clasesRestantes,
                         vigenciaHasta: vigenciaHasta,
+                        estaActivo: estaActivo,
+                        membershipStatus: vm.membershipStatus,
+                        onEstadoTap: () => widget.onNavigateToPagos?.call(),
                       ),
                       const SizedBox(height: 14),
                     ],
@@ -306,80 +279,6 @@ class _DashboardPageState extends State<DashboardPage> {
     if (repetirRecorrido == true && mounted) {
       TourHost.maybeOf(context)?.iniciar();
     }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// WIDGET: CHIP DE ESTADO DE MEMBRESÍA (EN EL APPBAR)
-// -----------------------------------------------------------------------------
-class _MembershipStatusChip extends StatelessWidget {
-  final bool estaActivo;
-  final String? membershipStatus;
-  final VoidCallback onTap;
-
-  const _MembershipStatusChip({
-    required this.estaActivo,
-    required this.membershipStatus,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Determinar color, icono y texto basado en el estado
-    Color bgColor;
-    Color textColor;
-    IconData icon;
-    String statusText;
-
-    if (estaActivo) {
-      bgColor = Colors.green.withValues(alpha: 0.2);
-      textColor = Colors.green;
-      icon = Icons.check_circle;
-      statusText = 'Membresía Activa';
-    } else if (membershipStatus == 'expired' ||
-        membershipStatus == 'inactive') {
-      bgColor = Colors.red.withValues(alpha: 0.2);
-      textColor = Colors.red;
-      icon = Icons.cancel;
-      statusText = 'Vencida';
-    } else if (membershipStatus == 'pending') {
-      bgColor = Colors.orange.withValues(alpha: 0.2);
-      textColor = Colors.orange;
-      icon = Icons.pending;
-      statusText = 'Pendiente';
-    } else {
-      bgColor = Colors.grey.withValues(alpha: 0.2);
-      textColor = Colors.grey;
-      icon = Icons.info_outline;
-      statusText = 'Sin plan';
-    }
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: textColor.withValues(alpha: 0.5), width: 1),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: textColor, size: 16),
-            const SizedBox(width: 6),
-            Text(
-              statusText,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -489,139 +388,6 @@ class _AccountActivationCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// WIDGETS TUSYA (PlanHeader, InfoChip, etc) SIN CAMBIOS VISUALES
-// -----------------------------------------------------------------------------
-
-class _PlanHeader extends StatelessWidget {
-  final String planNombre;
-  final int clasesRestantes;
-  final String vigenciaHasta;
-
-  const _PlanHeader({
-    required this.planNombre,
-    required this.clasesRestantes,
-    required this.vigenciaHasta,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF1A1A1A),
-            const Color(0xFF1A1A1A).withValues(alpha: 0.9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFFF6A00).withValues(alpha: 0.25),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFFF6A00).withValues(alpha: 0.1),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _InfoChip(
-            label: 'Plan',
-            value: planNombre,
-            icon: Icons.fitness_center,
-          ),
-          Container(
-            width: 1,
-            height: 50,
-            color: Colors.white.withValues(alpha: 0.1),
-          ),
-          _InfoChip(
-            label: 'Clases',
-            value: '$clasesRestantes',
-            icon: Icons.confirmation_num_outlined,
-          ),
-          Container(
-            width: 1,
-            height: 50,
-            color: Colors.white.withValues(alpha: 0.1),
-          ),
-          _InfoChip(
-            label: 'Vigencia',
-            value: vigenciaHasta,
-            icon: Icons.calendar_today,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-
-  const _InfoChip({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                const Color(0xFFFF6A00).withValues(alpha: 0.25),
-                const Color(0xFFFF8534).withValues(alpha: 0.15),
-              ],
-            ),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFF6A00).withValues(alpha: 0.2),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-          child: Icon(icon, color: const Color(0xFFFF6A00), size: 28),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.6),
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -793,83 +559,8 @@ class _Ultimos3PagosCard extends StatelessWidget {
 // -----------------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-// WIDGET: CABECERA (saludo + logo) Y BOTÓN DE PERFIL
+// WIDGET: BOTÓN DE PERFIL
 // -----------------------------------------------------------------------------
-class _HeaderTitle extends StatelessWidget {
-  final String? nombre;
-
-  const _HeaderTitle({required this.nombre});
-
-  @override
-  Widget build(BuildContext context) {
-    final h = DateTime.now().hour;
-    final saludo = h < 12
-        ? 'Buenos días,'
-        : h < 20
-        ? 'Buenas tardes,'
-        : 'Buenas noches,';
-    final primerNombre = (nombre ?? '').trim().split(RegExp(r'\s+')).first;
-    final conNombre = primerNombre.isNotEmpty;
-
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: DashColors.orange.withValues(alpha: 0.9),
-              width: 2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: DashColors.orange.withValues(alpha: 0.45),
-                blurRadius: 22,
-              ),
-            ],
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/images/canvas.jpeg',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.fitness_center,
-                color: Colors.white,
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                conNombre ? saludo : 'Bienvenido a',
-                style: TextStyle(fontSize: 13, color: DashColors.muted),
-              ),
-              Text(
-                conNombre ? primerNombre.toUpperCase() : 'AYUTTHAYA CAMP',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: dashDisplay(
-                  size: 25,
-                  weight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  height: 1.05,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _ProfileButton extends StatelessWidget {
   final String? photoUrl;
   final VoidCallback onTap;

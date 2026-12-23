@@ -18,6 +18,16 @@ service cloud.firestore {
       ]);
     }
 
+    // Las versiones ≤1.2.0 pueden intentar crear de nuevo un perfil que ya
+    // existe y borrar sus datos (a un admin, hasta el rol). Se nota porque
+    // cambia createdAt. Durante el registro sí se escribe dos veces.
+    function recreaUnPerfilExistente() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['createdAt']) &&
+        resource.data.get('createdAt', timestamp.date(2000, 1, 1)) <=
+          request.time - duration.value(10, 'm');
+    }
+
     // ============================================
     // SCHOOLS - Lectura pública para registro
     // ============================================
@@ -60,7 +70,8 @@ service cloud.firestore {
       // Actualizar: admin cualquier doc; el propio usuario el suyo, sin tocar
       // su rol. La membresía la activan los pagos: aquí el usuario solo puede
       // pasar a 'inactive' (plan vencido) o 'pending' (versiones ≤1.2.0).
-      allow update: if request.auth != null && !cambiaCamposDelServidor() && (
+      allow update: if request.auth != null &&
+        !recreaUnPerfilExistente() && !cambiaCamposDelServidor() && (
         (
           !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['membershipStatus']) &&
@@ -70,15 +81,6 @@ service cloud.firestore {
           request.auth.uid == userId &&
           !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['role']) &&
-          // Las versiones ≤1.2.0 pueden intentar crear de nuevo un perfil que
-          // ya existe y borrar sus datos: se nota porque cambia createdAt.
-          // Durante el registro sí se escribe dos veces.
-          (
-            !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['createdAt']) ||
-            resource.data.get('createdAt', timestamp.date(2000, 1, 1)) >
-              request.time - duration.value(10, 'm')
-          ) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['membershipStatus']) ||

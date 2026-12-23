@@ -112,6 +112,13 @@ test("reglas", {skip: !host && "requiere el emulador"}, async (t) => {
     assert.equal(await send("PATCH", "users/r-ana", ana, {
       ...nuevo, createdAt: new Date().toISOString(),
     }), 403);
+    // A un admin tampoco: perdería hasta el rol.
+    await seed("users/r-fran", {
+      role: "admin", createdAt: "2026-01-01T00:00:00Z",
+    });
+    assert.equal(await send("PATCH", "users/r-fran", fran, {
+      ...nuevo, createdAt: new Date().toISOString(),
+    }), 403);
     // Al registrarse sí se escribe dos veces seguidas.
     await seed("users/r-ana", {
       role: "student", membershipStatus: "active",

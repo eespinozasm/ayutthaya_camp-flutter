@@ -22,6 +22,8 @@ import '../features/growth/presentation/viewmodels/growth_viewmodel.dart';
 import 'theme.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../core/ui/dash_system_ui.dart';
+import '../core/ui/qa_banner.dart';
+import '../firebase_env.dart';
 
 class Routes {
   static const login = '/login';
@@ -87,7 +89,10 @@ class App extends StatelessWidget {
         // Barras del sistema transparentes con iconos claros (pantalla completa).
         builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
           value: kDashSystemUiStyle,
-          child: child ?? const SizedBox.shrink(),
+          child: QaBanner(
+            activo: isQa,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
 
         // Configuración de localización para español

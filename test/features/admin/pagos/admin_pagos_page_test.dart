@@ -596,10 +596,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(_k('admin-pagos-procesando'), findsNothing);
-      expect(
-        find.text('Error al aprobar el pago: boom'),
-        findsOneWidget,
-      );
+      expect(find.text('Error al aprobar el pago: boom'), findsOneWidget);
     });
   });
 

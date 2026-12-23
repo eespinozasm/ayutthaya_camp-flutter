@@ -7,6 +7,7 @@ import '../../../../core/error/error_handler.dart';
 import '../../../../core/services/auth_email_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../payments/membership.dart';
+import '../../perfil_inicial.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseAuth _auth;
@@ -100,61 +101,30 @@ class AuthViewModel extends ChangeNotifier {
   Future<void> _loadUserRole(String userId) async {
     try {
       final doc = await _firestore.collection('users').doc(userId).get();
-      if (doc.exists) {
-        final data = doc.data()!;
-        _userRole = data['role'] ?? 'student';
-        _classVisibility = data['classVisibility'] ?? 'all';
-        _instructorName = data['instructorName'];
-        _alsoStudent = data['alsoStudent'] == true;
-        _studentView = canSwitchView && await _loadStudentView(userId);
-        _membershipStatus = data['membershipStatus'] ?? 'none';
-        _mustChangePassword = data['mustChangePassword'] == true;
+      final data =
+          doc.data() ??
+          await crearPerfilSiFalta(
+            _firestore,
+            uid: userId,
+            email: _user?.email ?? '',
+            nombre: _user?.displayName ?? '',
+          );
+      _userRole = data['role'] ?? 'student';
+      _classVisibility = data['classVisibility'] ?? 'all';
+      _instructorName = data['instructorName'];
+      _alsoStudent = data['alsoStudent'] == true;
+      _studentView = canSwitchView && await _loadStudentView(userId);
+      _membershipStatus = data['membershipStatus'] ?? 'none';
+      _mustChangePassword = data['mustChangePassword'] == true;
 
-        // Cargar fecha de expiración si existe
-        if (data['expirationDate'] != null) {
-          _expirationDate = (data['expirationDate'] as Timestamp).toDate();
-        } else {
-          _expirationDate = null;
-        }
-
-        notifyListeners();
+      // Cargar fecha de expiración si existe
+      if (data['expirationDate'] != null) {
+        _expirationDate = (data['expirationDate'] as Timestamp).toDate();
       } else {
-        // Si el documento no existe, crearlo automáticamente
-        final userEmail = _user?.email ?? '';
-        final userName = _user?.displayName ?? '';
-
-        // Determinar el rol y estado según el email.
-        // Fase de acceso libre: los alumnos también nacen activos.
-        final isAdmin = userEmail.startsWith('admin');
-        final role = isAdmin ? 'admin' : 'student';
-        final membershipStatus = (isAdmin || AppFlags.freeAccessPhase)
-            ? 'active'
-            : 'none';
-
-        debugPrint(
-          '⚠️ Usuario no encontrado en Firestore, creando documento...',
-        );
-        debugPrint('   UID: $userId');
-        debugPrint('   Email: $userEmail');
-        debugPrint('   Rol: $role');
-
-        await _firestore.collection('users').doc(userId).set({
-          'email': userEmail,
-          'searchKey': userEmail
-              .toLowerCase(), // Para búsquedas fáciles en Firebase Console
-          'name': userName,
-          'role': role,
-          'membershipStatus': membershipStatus,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-
-        _userRole = role;
-        _membershipStatus = membershipStatus;
-        notifyListeners();
-
-        debugPrint('✅ Documento de usuario creado exitosamente');
+        _expirationDate = null;
       }
+
+      notifyListeners();
     } catch (e) {
       debugPrint('❌ Error loading/creating user data: $e');
       // Valores por defecto en caso de error

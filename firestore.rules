@@ -70,6 +70,15 @@ service cloud.firestore {
           request.auth.uid == userId &&
           !request.resource.data.diff(resource.data).affectedKeys()
             .hasAny(['role']) &&
+          // Las versiones ≤1.2.0 pueden intentar crear de nuevo un perfil que
+          // ya existe y borrar sus datos: se nota porque cambia createdAt.
+          // Durante el registro sí se escribe dos veces.
+          (
+            !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['createdAt']) ||
+            resource.data.get('createdAt', timestamp.date(2000, 1, 1)) >
+              request.time - duration.value(10, 'm')
+          ) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['membershipStatus']) ||

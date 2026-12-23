@@ -29,7 +29,7 @@ const fields = (data: Fields) => ({
     k,
     typeof v === "boolean" ? {booleanValue: v} :
       typeof v === "number" ? {integerValue: String(v)} :
-        k === "expirationDate" ? {timestampValue: v} : {stringValue: v},
+        ["expirationDate", "createdAt"].includes(k) ? {timestampValue: v} : {stringValue: v},
   ])),
 });
 
@@ -101,6 +101,25 @@ test("reglas", {skip: !host && "requiere el emulador"}, async (t) => {
     assert.equal(
       await update("users/r-feli", feli, {classVisibility: "all"}), 403,
     );
+  });
+
+  await t.test("nadie crea de nuevo un perfil encima del que existe", async () => {
+    const nuevo = {role: "student", membershipStatus: "active", createdAt: "x"};
+    await seed("users/r-ana", {
+      role: "student", membershipStatus: "active", photoUrl: "foto",
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    assert.equal(await send("PATCH", "users/r-ana", ana, {
+      ...nuevo, createdAt: new Date().toISOString(),
+    }), 403);
+    // Al registrarse sí se escribe dos veces seguidas.
+    await seed("users/r-ana", {
+      role: "student", membershipStatus: "active",
+      createdAt: new Date(Date.now() - 60000).toISOString(),
+    });
+    assert.equal(await send("PATCH", "users/r-ana", ana, {
+      ...nuevo, createdAt: new Date().toISOString(),
+    }), 200);
   });
 
   await t.test("lo que la app sí hace sigue funcionando", async () => {

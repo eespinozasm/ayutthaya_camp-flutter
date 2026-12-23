@@ -318,6 +318,18 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
                 onTap: () => _elegirMetodo(PaymentMethod.cash),
               ),
             ),
+            const SizedBox(width: 8),
+            // Webpay todavía no existe (trámite con Transbank pendiente): se
+            // muestra apagado para que se vea dónde va a quedar.
+            const Expanded(
+              child: MedioDePagoTile(
+                medio: PaymentMethod.webpay,
+                icono: Icons.credit_card_rounded,
+                elegido: false,
+                nota: 'Pronto',
+                onTap: null,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),

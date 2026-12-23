@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
+import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/pagos_medio_tile.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/pagos_payment_sheet.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/pagos_receipt_picker.dart';
 import 'package:ayutthaya_camp/features/payments/models/payment.dart';
@@ -312,6 +313,37 @@ void main() {
       expect(pago.planId, 'doce');
       expect(pago.bytes, isNull);
       expect(find.byType(PaymentReceiptModal), findsNothing);
+    });
+
+    testWidgets('Webpay se ve como medio de pago, apagado y con "Pronto"', (
+      tester,
+    ) async {
+      final semantica = tester.ensureSemantics();
+      final h = await _abrir(tester, PaymentType.monthly);
+      expect(find.text('Webpay'), findsOneWidget);
+      expect(find.text('PRONTO'), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.byWidgetPredicate(
+            (w) => w is MedioDePagoTile && w.medio == PaymentMethod.webpay,
+          ),
+        ),
+        containsSemantics(
+          label: 'Webpay, pronto',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+
+      // Tocarlo no elige nada: sigue el medio que estaba.
+      await _tocar(tester, 'Webpay');
+      expect(find.text('ENVIAR COMPROBANTE'), findsOneWidget);
+      await _tocar(tester, 'Efectivo');
+      await _tocar(tester, 'Webpay');
+      expect(find.text('PAGARÉ EN EFECTIVO'), findsOneWidget);
+      expect(h.enviados, isEmpty);
+      semantica.dispose();
     });
 
     testWidgets('volver a transferencia conserva el comprobante', (

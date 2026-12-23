@@ -90,6 +90,10 @@ class Payment {
 
   bool get tieneComprobante => receiptUrl.isNotEmpty;
 
+  /// Los aprobados antes del sistema actual no guardaron cómo deshacerlos.
+  bool get sePuedeAnular =>
+      status == PaymentStatus.approved && periodEnd != null;
+
   // Convert to Map for Firestore
   Map<String, dynamic> toMap() {
     return {

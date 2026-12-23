@@ -140,7 +140,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final uid = context.watch<AuthViewModel>().currentUser?.uid;
 
     // Datos del alumno / plan
-    final planNombre = vm.planNombre ?? 'sin_plan';
+    final planNombre = vm.planNombre ?? 'Sin plan';
     final clasesRestantes = vm.clasesRestantes ?? 0;
     final vigenciaHasta = vm.vigenciaHastaStr ?? '–';
 
@@ -236,7 +236,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
                     // BANNER DE ACTIVACIÓN DE CUENTA
                     // (oculto en Fase 1 de acceso libre)
-                    if (!AppFlags.freeAccessPhase && !estaActivo) ...[
+                    if (!AppFlags.freeAccessPhase &&
+                        !estaActivo &&
+                        vm.membershipStatus != 'pending') ...[
                       _AccountActivationCard(
                         onActivate: () => widget.onNavigateToPagos?.call(),
                       ),
@@ -334,7 +336,8 @@ class _MembershipStatusChip extends StatelessWidget {
       textColor = Colors.green;
       icon = Icons.check_circle;
       statusText = 'Membresía Activa';
-    } else if (membershipStatus == 'expired') {
+    } else if (membershipStatus == 'expired' ||
+        membershipStatus == 'inactive') {
       bgColor = Colors.red.withValues(alpha: 0.2);
       textColor = Colors.red;
       icon = Icons.cancel;

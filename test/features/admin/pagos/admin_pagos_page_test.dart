@@ -28,6 +28,7 @@ Payment _pago(
   String? reviewedByName,
   String? voidReason,
   DateTime? voidedAt,
+  DateTime? periodEnd,
 }) {
   return Payment(
     id: id,
@@ -47,6 +48,7 @@ Payment _pago(
     reviewedByName: reviewedByName,
     voidReason: voidReason,
     voidedAt: voidedAt,
+    periodEnd: periodEnd,
     createdAt: DateTime(2026, 12, 21),
   );
 }
@@ -189,6 +191,7 @@ void main() {
           status: PaymentStatus.approved,
           reviewedAt: DateTime(2026, 12, 21),
           reviewedByName: 'Francisco',
+          periodEnd: DateTime(2027, 1, 21, 23, 59),
           receiptUrl: '',
           method: PaymentMethod.pos,
         ),
@@ -209,6 +212,17 @@ void main() {
         find.text('No se pudo anular: Anula primero ese.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('un aprobado antiguo no ofrece anular', (tester) async {
+      await _pump(
+        tester,
+        _FakeSource(approved: [_pago('v', status: PaymentStatus.approved)]),
+      );
+      await tester.tap(find.text('APROBADOS'));
+      await tester.pumpAndSettle();
+      expect(_k('admin-pagos-comprobante-v'), findsOneWidget);
+      expect(_k('admin-pagos-anular-v'), findsNothing);
     });
 
     testWidgets('los anulados aparecen junto a los rechazados', (tester) async {

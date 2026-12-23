@@ -120,7 +120,7 @@ class _AdminPagosListState extends State<AdminPagosList> {
                       onReject: pendiente
                           ? () => widget.onReject(payment)
                           : null,
-                      onVoid: widget.tab == AdminPagosTab.aprobados
+                      onVoid: payment.sePuedeAnular
                           ? () => widget.onVoid(payment)
                           : null,
                     );

@@ -29,14 +29,29 @@ Future<void> saveFcmToken(
   required String userId,
   required String token,
   required String platform,
-}) {
-  return firestore.collection('users').doc(userId).set({
+}) async {
+  final perfil = await _perfilCargado(firestore, userId);
+  if (perfil == null) return;
+  await perfil.set({
     'fcmToken': token,
     'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
     'fcmTokens': {
       token: {'platform': platform, 'updatedAt': FieldValue.serverTimestamp()},
     },
   }, SetOptions(merge: true));
+}
+
+/// El doc del usuario ya leído, o null si aún no existe.
+///
+/// Escribir en él sin haberlo leído antes hace que Firestore lo dé por
+/// incompleto o inexistente durante un instante. Si AuthViewModel lo lee justo
+/// ahí, confunde a un admin con un alumno o intenta crear el perfil de nuevo.
+Future<DocumentReference<Map<String, dynamic>>?> _perfilCargado(
+  FirebaseFirestore firestore,
+  String userId,
+) async {
+  final perfil = firestore.collection('users').doc(userId);
+  return (await perfil.get()).exists ? perfil : null;
 }
 
 /// Guarda el resultado del último intento de registro de push en el doc del
@@ -48,10 +63,8 @@ Future<void> savePushDiag(
   required Map<String, dynamic> diag,
 }) async {
   try {
-    // update y no set con merge: al iniciar sesión el doc puede no estar aún en
-    // la caché local, y el merge dejaría ahí uno parcial, sin `role`, que
-    // AuthViewModel leería como alumno aunque la cuenta sea admin.
-    await firestore.collection('users').doc(userId).update({
+    final perfil = await _perfilCargado(firestore, userId);
+    await perfil?.update({
       'pushDiag': {...diag, 'at': FieldValue.serverTimestamp()},
     });
   } catch (_) {

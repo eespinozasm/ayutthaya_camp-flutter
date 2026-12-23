@@ -3,6 +3,8 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
+import '../../../dashboard/presentation/widgets/pagos_logic.dart'
+    show limpiarMensajeError;
 import '../../../payments/models/payment.dart';
 import '../widgets/admin_pagos_list.dart';
 import '../widgets/admin_pagos_logic.dart';
@@ -10,7 +12,8 @@ import '../widgets/admin_pagos_sheets.dart';
 import '../widgets/admin_pagos_source.dart';
 import '../widgets/admin_pagos_widgets.dart';
 
-/// Revisión de comprobantes: pagos pendientes, aprobados y rechazados.
+/// Revisión de pagos: pendientes, aprobados y rechazados. Solo la ven los
+/// dueños.
 class AdminPagosPage extends StatefulWidget {
   /// Solo para tests; por defecto usa [AdminPagosViewModelSource] (consultas
   /// y acciones reales de Firestore).
@@ -117,6 +120,24 @@ class _AdminPagosPageState extends State<AdminPagosPage> {
     );
   }
 
+  Future<void> _voidPayment(Payment payment) async {
+    if (_isProcessingPayment) return;
+    final reason = await showAdminPagosRejectSheet(
+      context,
+      payment,
+      anular: true,
+    );
+    if (reason == null || !mounted) return;
+
+    await _runProcessing(
+      logLabel: 'anulación',
+      action: () => _source.anular(payment.id!, reason),
+      successText: 'Pago de ${payment.userName} anulado',
+      successTone: AdminPagosSnackTone.success,
+      errorPrefix: 'No se pudo anular: ',
+    );
+  }
+
   /// Muestra el overlay "Procesando...", ejecuta [action] y avisa el
   /// resultado con un snackbar.
   Future<void> _runProcessing({
@@ -146,7 +167,7 @@ class _AdminPagosPageState extends State<AdminPagosPage> {
       setState(() => _isProcessingPayment = false);
       showAdminPagosSnack(
         messenger,
-        '$errorPrefix$e',
+        '$errorPrefix${limpiarMensajeError(e)}',
         AdminPagosSnackTone.error,
       );
     }
@@ -155,7 +176,7 @@ class _AdminPagosPageState extends State<AdminPagosPage> {
   Widget _header() {
     return DashPageHeader(
       title: 'Pagos',
-      subtitle: 'Revisión de comprobantes',
+      subtitle: 'Revisión de pagos',
       actions: [
         if (_isRefreshing)
           const SizedBox(
@@ -227,6 +248,7 @@ class _AdminPagosPageState extends State<AdminPagosPage> {
                       onReceipt: _viewReceipt,
                       onApprove: _approvePayment,
                       onReject: _rejectPayment,
+                      onVoid: _voidPayment,
                     ),
                   ),
                 ],

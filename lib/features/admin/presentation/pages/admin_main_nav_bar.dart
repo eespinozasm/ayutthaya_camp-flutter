@@ -39,9 +39,9 @@ class AdminMainNavBar extends StatefulWidget {
 class _AdminMainNavBarState extends State<AdminMainNavBar> {
   int _selectedIndex = 0;
 
-  // El tab Pagos se oculta para administradores; los índices del resto
-  // se derivan de la posición en esta lista, así la navegación no se rompe.
-  List<_AdminNavItem> _navItemsFor(bool isAdmin) {
+  // Pagos es solo de los dueños (los coaches no lo ven); los índices del
+  // resto se derivan de la posición en esta lista.
+  List<_AdminNavItem> _navItemsFor(bool conPagos) {
     return [
       _AdminNavItem(
         id: 'inicio',
@@ -63,11 +63,12 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
         pageBuilder: (_) =>
             AdminAlumnosPage(onNavigateToPagos: _navigateToPagos),
       ),
-      if (!isAdmin)
+      if (conPagos)
         _AdminNavItem(
           id: 'pagos',
           icon: Icons.payment,
           label: 'Pagos',
+          tourId: TourIds.adminPagos,
           pageBuilder: (_) => const AdminPagosPage(),
         ),
       _AdminNavItem(
@@ -95,28 +96,21 @@ class _AdminMainNavBarState extends State<AdminMainNavBar> {
   }
 
   void _selectTabById(String id) {
-    final isAdmin = context.read<AuthViewModel>().isAdmin;
-    final index = _navItemsFor(isAdmin).indexWhere((item) => item.id == id);
+    final conPagos = context.read<AuthViewModel>().canManagePayments;
+    final index = _navItemsFor(conPagos).indexWhere((item) => item.id == id);
     if (index == -1) return;
     setState(() {
       _selectedIndex = index;
     });
   }
 
-  void _navigateToPagos() {
-    final isAdmin = context.read<AuthViewModel>().isAdmin;
-    final items = _navItemsFor(isAdmin);
-    final pagosIndex = items.indexWhere((item) => item.id == 'pagos');
-    if (pagosIndex == -1) return; // Admin: Pagos no disponible.
-    setState(() {
-      _selectedIndex = pagosIndex;
-    });
-  }
+  void _navigateToPagos() => _selectTabById('pagos');
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = context.watch<AuthViewModel>().isAdmin;
-    final items = _navItemsFor(isAdmin);
+    final items = _navItemsFor(
+      context.watch<AuthViewModel>().canManagePayments,
+    );
     final selectedIndex = _selectedIndex.clamp(0, items.length - 1);
     final currentPage = items[selectedIndex].pageBuilder(context);
 

@@ -1,16 +1,22 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../bookings/models/booking.dart';
+import '../../../payments/viewmodels/payment_viewmodel.dart';
+import '../../../plans/viewmodels/plan_viewmodel.dart';
 import '../widgets/admin_historial_logic.dart';
 import '../widgets/admin_historial_widgets.dart';
+import '../widgets/admin_registrar_pago.dart';
 
 /// Historial de clases de un alumno (vista admin).
 ///
 /// Muestra todas sus reservas (pasadas y futuras) agrupadas por mes con su
 /// estado, más un resumen: rango actual del ranking, asistidas, no asistidas
-/// y pendientes.
+/// y pendientes. Los dueños ven además su membresía y registran pagos.
 class AdminAlumnoHistorialPage extends StatefulWidget {
   final String userId;
   final String userName;
@@ -34,6 +40,7 @@ class AdminAlumnoHistorialPage extends StatefulWidget {
 
 class _AdminAlumnoHistorialPageState extends State<AdminAlumnoHistorialPage> {
   late final Stream<List<Booking>> _bookings;
+  Stream<MembresiaAlumno?>? _membresia;
 
   @override
   void initState() {
@@ -57,8 +64,61 @@ class _AdminAlumnoHistorialPageState extends State<AdminAlumnoHistorialPage> {
         );
   }
 
+  Stream<MembresiaAlumno?> _membresiaStream() =>
+      (widget.firestore ?? FirebaseFirestore.instance)
+          .collection('users')
+          .doc(widget.userId)
+          .snapshots()
+          .map((doc) {
+            final data = doc.data();
+            if (data == null) return null;
+            return MembresiaAlumno(
+              estado: data['membershipStatus'] ?? 'none',
+              plan: data['planName'],
+              vence: (data['expirationDate'] as Timestamp?)?.toDate(),
+            );
+          });
+
+  Future<void> _registrarPago(MembresiaAlumno membresia) async {
+    final pagos = context.read<PaymentViewModel>();
+    final planes = context.read<PlanViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    // Un id por hoja: si el envío se repite, el servidor lo reconoce.
+    final requestId = pagos.nuevoId();
+    final planesActivos = planes.getActivePlans();
+
+    final listo = await showDashSheet<bool>(
+      context,
+      builder: (_) => AdminRegistrarPagoSheet(
+        alumno: widget.userName,
+        membresia: membresia,
+        planes: planesActivos,
+        precioMatricula: planes.getRegistrationPrice,
+        onRegistrar: (pago) => pagos.registerPayment(
+          requestId: requestId,
+          userId: widget.userId,
+          planId: pago.plan.id!,
+          method: pago.medio,
+          conMatricula: pago.conMatricula,
+        ),
+      ),
+    );
+    if (listo == true) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Pago de ${widget.userName} registrado'),
+          backgroundColor: DashColors.green,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Null solo en pruebas que no montan la sesión.
+    final auth = context.watch<AuthViewModel?>();
+    if (auth?.canManagePayments ?? false) _membresia ??= _membresiaStream();
+
     return Scaffold(
       backgroundColor: DashColors.bg,
       body: SafeArea(
@@ -104,7 +164,21 @@ class _AdminAlumnoHistorialPageState extends State<AdminAlumnoHistorialPage> {
           );
         }
 
-        return AdminHistorialContent(bookings: snapshot.data!);
+        return StreamBuilder<MembresiaAlumno?>(
+          stream: _membresia,
+          builder: (context, m) {
+            final membresia = m.data;
+            return AdminHistorialContent(
+              bookings: snapshot.data!,
+              encabezado: membresia == null
+                  ? null
+                  : AdminMembresiaCard(
+                      membresia: membresia,
+                      onRegistrarPago: () => _registrarPago(membresia),
+                    ),
+            );
+          },
+        );
       },
     );
   }

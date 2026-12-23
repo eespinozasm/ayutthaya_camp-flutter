@@ -19,15 +19,16 @@ Future<bool?> showAdminPagosApproveSheet(
   );
 }
 
-/// Pide el motivo de rechazo. Devuelve el motivo (ya sin espacios sobrantes)
+/// Pide el motivo de rechazo (o de anulación, con [anular]). Devuelve el motivo (ya sin espacios sobrantes)
 /// si el admin confirma, o `null` si cancela.
 Future<String?> showAdminPagosRejectSheet(
   BuildContext context,
-  Payment payment,
-) {
+  Payment payment, {
+  bool anular = false,
+}) {
   return showDashSheet<String>(
     context,
-    builder: (_) => AdminPagosRejectSheet(payment: payment),
+    builder: (_) => AdminPagosRejectSheet(payment: payment, anular: anular),
   );
 }
 
@@ -119,11 +120,16 @@ class AdminPagosApproveSheet extends StatelessWidget {
   }
 }
 
-/// "Rechazar Pago": pide el motivo (obligatorio).
+/// "Rechazar Pago" o "Anular Pago": pide el motivo (obligatorio).
 class AdminPagosRejectSheet extends StatefulWidget {
   final Payment payment;
+  final bool anular;
 
-  const AdminPagosRejectSheet({super.key, required this.payment});
+  const AdminPagosRejectSheet({
+    super.key,
+    required this.payment,
+    this.anular = false,
+  });
 
   @override
   State<AdminPagosRejectSheet> createState() => _AdminPagosRejectSheetState();
@@ -146,16 +152,20 @@ class _AdminPagosRejectSheetState extends State<AdminPagosRejectSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final anular = widget.anular;
     return Form(
       key: _formKey,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SheetTitle('Rechazar Pago'),
+          _SheetTitle(anular ? 'Anular Pago' : 'Rechazar Pago'),
           const SizedBox(height: 12),
           Text(
-            'Rechazar el ${resumenDelPago(widget.payment)}',
+            anular
+                ? 'Anular el ${resumenDelPago(widget.payment)}. Su membresía '
+                      'vuelve a como estaba antes de este pago.'
+                : 'Rechazar el ${resumenDelPago(widget.payment)}',
             key: const ValueKey('admin-pagos-rechazar-texto'),
             style: const TextStyle(
               color: Colors.white70,
@@ -168,7 +178,9 @@ class _AdminPagosRejectSheetState extends State<AdminPagosRejectSheet> {
             key: const ValueKey('admin-pagos-motivo'),
             controller: _reasonController,
             label: 'Motivo',
-            hint: 'Motivo del rechazo (Ej: Comprobante ilegible)',
+            hint: anular
+                ? 'Por qué se anula (Ej: Plan equivocado)'
+                : 'Motivo del rechazo (Ej: Comprobante ilegible)',
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
             validator: (value) => (value ?? '').trim().isEmpty
@@ -192,7 +204,7 @@ class _AdminPagosRejectSheetState extends State<AdminPagosRejectSheet> {
               Expanded(
                 child: DashButton(
                   key: const ValueKey('admin-pagos-rechazar-confirmar'),
-                  label: 'Rechazar',
+                  label: anular ? 'Anular' : 'Rechazar',
                   kind: DashButtonKind.danger,
                   height: 48,
                   fontSize: 17,

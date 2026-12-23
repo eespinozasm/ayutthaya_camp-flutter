@@ -3,15 +3,19 @@
 
 /// Feature flags globales de la app.
 ///
-/// [freeAccessPhase] controla la "Fase 1" de lanzamiento: acceso libre,
-/// sin membresías ni pagos. Cuando está en `true`:
+/// [freeAccessPhase] es la "Fase 1" de lanzamiento: acceso libre, sin
+/// membresías ni pagos. Mientras vale `true`:
 ///  - No se exige membresía activa para agendar, ver clases ni hacer check-in QR.
 ///  - Se oculta el tab "Pagos" y todo lo relacionado con matrícula en el dashboard.
 ///
-/// Para pasar al modo de pago (Fase 2) basta con cambiarlo a `false`: todo el
-/// sistema de membresías/pagos vuelve a funcionar tal como está implementado.
+/// Termina al activar los cobros en Firestore, sin actualizar la app:
+/// `config/payment_settings.charging_enabled = true`. Se lee al abrirla.
 class AppFlags {
-  static const bool freeAccessPhase = true;
+  AppFlags._();
+
+  static bool cobrosActivos = false;
+
+  static bool get freeAccessPhase => !cobrosActivos;
 }
 
 class BookingConstants {

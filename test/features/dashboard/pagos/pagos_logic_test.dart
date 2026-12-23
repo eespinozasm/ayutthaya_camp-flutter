@@ -86,6 +86,7 @@ void main() {
     test('estadoMembresia: pending y cualquier otro valor son pendiente', () {
       expect(estadoMembresia('active'), PagosEstadoMembresia.activa);
       expect(estadoMembresia('expired'), PagosEstadoMembresia.vencida);
+      expect(estadoMembresia('inactive'), PagosEstadoMembresia.vencida);
       expect(estadoMembresia('pending'), PagosEstadoMembresia.pendiente);
       expect(estadoMembresia('frozen'), PagosEstadoMembresia.pendiente);
       expect(etiquetaEstadoMembresia(PagosEstadoMembresia.activa), 'Activa');
@@ -142,7 +143,33 @@ void main() {
     });
   });
 
-  group('accionDePago (misma habilitación de siempre)', () {
+  group('accionDePago', () {
+    test('con un pago por confirmar se espera, sea cual sea el estado', () {
+      for (final s in ['none', 'pending', 'active', 'expired']) {
+        expect(
+          accionDePago(status: s, dias: 0, pagoPorConfirmar: true),
+          PagosAccion.enRevision,
+          reason: s,
+        );
+      }
+      expect(tipoDeAccion(PagosAccion.enRevision), isNull);
+    });
+
+    test('se puede renovar desde 7 días antes', () {
+      expect(accionDePago(status: 'active', dias: 8), PagosAccion.vigente);
+      expect(
+        accionDePago(status: 'active', dias: 7),
+        PagosAccion.pagarMensualidad,
+      );
+    });
+
+    test('inactive (vencida por fecha) puede pagar', () {
+      expect(
+        accionDePago(status: 'inactive', dias: -3),
+        PagosAccion.pagarMensualidad,
+      );
+    });
+
     test('sin matrícula: matricularse, con o sin fecha', () {
       expect(accionDePago(status: 'none', dias: 0), PagosAccion.matricularse);
       expect(accionDePago(status: 'none', dias: 20), PagosAccion.matricularse);
@@ -150,7 +177,6 @@ void main() {
 
     test('activa con días por delante: vigente (deshabilitado)', () {
       expect(accionDePago(status: 'active', dias: 18), PagosAccion.vigente);
-      expect(accionDePago(status: 'active', dias: 1), PagosAccion.vigente);
     });
 
     test('activa sin días restantes: se puede pagar', () {

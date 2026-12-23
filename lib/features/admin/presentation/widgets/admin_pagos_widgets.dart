@@ -21,6 +21,9 @@ class AdminPagosCard extends StatelessWidget {
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
 
+  /// Solo en aprobados.
+  final VoidCallback? onVoid;
+
   const AdminPagosCard({
     super.key,
     required this.payment,
@@ -28,6 +31,7 @@ class AdminPagosCard extends StatelessWidget {
     required this.onReceipt,
     this.onApprove,
     this.onReject,
+    this.onVoid,
   });
 
   @override
@@ -117,7 +121,7 @@ class AdminPagosCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${planDePago(payment.plan)} · ${fechaCortaPago(payment.paymentDate)}',
+              '${planQueActiva(payment)} · ${fechaYMedio(payment)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: DashColors.muted),
@@ -137,15 +141,10 @@ class AdminPagosCard extends StatelessWidget {
             if (tab == AdminPagosTab.pendientes)
               Row(
                 children: [
-                  Expanded(
-                    child: AdminPagosActionButton(
-                      key: ValueKey('admin-pagos-comprobante-$id'),
-                      label: 'Comprobante',
-                      icon: Icons.insert_drive_file_outlined,
-                      onPressed: onReceipt,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                  if (payment.tieneComprobante) ...[
+                    Expanded(child: _comprobante(id)),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: AdminPagosActionButton(
                       key: ValueKey('admin-pagos-aprobar-$id'),
@@ -162,18 +161,36 @@ class AdminPagosCard extends StatelessWidget {
                   ),
                 ],
               )
-            else
-              AdminPagosActionButton(
-                key: ValueKey('admin-pagos-comprobante-$id'),
-                label: 'Comprobante',
-                icon: Icons.insert_drive_file_outlined,
-                onPressed: onReceipt,
+            else if (payment.tieneComprobante || onVoid != null)
+              Row(
+                children: [
+                  if (payment.tieneComprobante)
+                    Expanded(child: _comprobante(id)),
+                  if (payment.tieneComprobante && onVoid != null)
+                    const SizedBox(width: 8),
+                  if (onVoid != null)
+                    Expanded(
+                      child: AdminPagosActionButton(
+                        key: ValueKey('admin-pagos-anular-$id'),
+                        label: 'Anular',
+                        icon: Icons.undo_rounded,
+                        onPressed: onVoid,
+                      ),
+                    ),
+                ],
               ),
           ],
         ),
       ),
     );
   }
+
+  Widget _comprobante(String id) => AdminPagosActionButton(
+    key: ValueKey('admin-pagos-comprobante-$id'),
+    label: 'Comprobante',
+    icon: Icons.insert_drive_file_outlined,
+    onPressed: onReceipt,
+  );
 }
 
 class _Avatar extends StatelessWidget {

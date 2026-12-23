@@ -10,6 +10,7 @@ class TourIds {
   static const agendar = 'agendar';
   static const escanear = 'escanear';
   static const misClases = 'mis_clases';
+  static const pagos = 'pagos';
   static const campana = 'campana';
   static const perfil = 'perfil';
 
@@ -18,6 +19,7 @@ class TourIds {
   static const adminQr = 'admin_qr';
   static const adminCampana = 'admin_campana';
   static const adminAlumnos = 'admin_alumnos';
+  static const adminPagos = 'admin_pagos';
   static const adminClases = 'admin_clases';
   static const adminReportes = 'admin_reportes';
   static const adminPerfil = 'admin_perfil';
@@ -68,6 +70,13 @@ enum OnboardingTour {
           'clases a las que fuiste.',
     ),
     TourStep(
+      objetivo: TourIds.pagos,
+      titulo: 'Pagos',
+      texto:
+          'Paga tu mensualidad por transferencia o en efectivo y revisa hasta '
+          'cuándo estás al día.',
+    ),
+    TourStep(
       objetivo: TourIds.campana,
       titulo: 'Avisos del gimnasio',
       texto: 'Clases suspendidas y novedades. El número rojo es lo nuevo.',
@@ -115,6 +124,13 @@ enum OnboardingTour {
       objetivo: TourIds.adminAlumnos,
       titulo: 'Alumnos',
       texto: 'Busca a un alumno y revisa su historial de clases.',
+    ),
+    TourStep(
+      objetivo: TourIds.adminPagos,
+      titulo: 'Pagos',
+      texto:
+          'Confirma los pagos de los alumnos. Para registrar uno que ya '
+          'recibiste, entra a su ficha en Alumnos.',
     ),
     TourStep(
       objetivo: TourIds.adminClases,

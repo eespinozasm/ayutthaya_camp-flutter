@@ -51,16 +51,23 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     super.dispose();
   }
 
-  AdminHomeData _datosDe(AdminDashboardViewModel vm) => AdminHomeData(
+  /// Los avisos de pagos son solo para quien puede resolverlos.
+  AdminHomeData _datosDe(
+    AdminDashboardViewModel vm, {
+    required bool conPagos,
+  }) => AdminHomeData(
     asistenciasHoy: vm.totalAsistencias,
     capacidadHoy: vm.capacidadTotalHoy,
     clasesCompletadas: vm.clasesCompletadas,
     clasesTotales: vm.clasesTotales,
     nuevosAlumnos: vm.alumnosNuevos,
     ingresos: vm.pagosRecibidos,
-    pagosPendientes: vm.pendingPayments,
-    alumnosPorAprobar: vm.pendingUsers,
-    membresiasPorVencer: vm.expiringMemberships,
+    pagosPendientes: conPagos ? vm.pendingPayments : 0,
+    // Un pago por revisar y su alumno pendiente son el mismo aviso.
+    alumnosPorAprobar: conPagos && vm.pendingPayments == 0
+        ? vm.pendingUsers
+        : 0,
+    membresiasPorVencer: conPagos ? vm.expiringMemberships : 0,
     clases: construirClasesHoy(
       vm.scheduleStats,
       capacidadTotalHoy: vm.capacidadTotalHoy,
@@ -83,7 +90,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           return AdminHomeScreen(
             loading: viewModel.loading && !_cargadoAlgunaVez,
             errorMsg: viewModel.errorMsg,
-            data: _datosDe(viewModel),
+            data: _datosDe(viewModel, conPagos: auth.canManagePayments),
             now: DateTime.now(),
             onRefresh: viewModel.reload,
             onNavigate: widget.onNavigate,

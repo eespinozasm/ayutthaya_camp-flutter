@@ -354,7 +354,33 @@ void main() {
       );
 
       expect(find.text('PENDIENTE'), findsOneWidget);
-      expect(find.text(textoPagoPendiente), findsOneWidget);
+      expect(
+        find.text('Esperando la revisión del administrador.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('en efectivo: muestra el medio y dónde pagar', (tester) async {
+      await _montar(
+        tester,
+        PagosPaymentTile(
+          pago: Payment(
+            id: 'e',
+            userId: 'u1',
+            userName: 'Ana',
+            userEmail: 'ana@test.cl',
+            type: PaymentType.monthly,
+            method: PaymentMethod.cash,
+            amount: 45000,
+            plan: 'Plan Guerrero',
+            paymentDate: DateTime(2026, 12, 8),
+            receiptUrl: '',
+            createdAt: DateTime(2026, 12, 8),
+          ),
+        ),
+      );
+      expect(find.text('8 dic 2026 · Efectivo'), findsOneWidget);
+      expect(find.textContaining('Paga en el gimnasio'), findsOneWidget);
     });
 
     testWidgets('rechazado: chip rojo y motivo', (tester) async {
@@ -370,7 +396,6 @@ void main() {
 
       expect(find.text('RECHAZADO'), findsOneWidget);
       expect(find.text('Motivo: Comprobante ilegible'), findsOneWidget);
-      expect(find.text('ELIMINAR E INTENTAR NUEVAMENTE'), findsNothing);
     });
 
     testWidgets('rechazado sin motivo no muestra la nota', (tester) async {
@@ -381,52 +406,14 @@ void main() {
       expect(find.textContaining('Motivo'), findsNothing);
     });
 
-    testWidgets('con problemas: un solo chip de estado y botón para eliminar', (
-      tester,
-    ) async {
-      var eliminados = 0;
+    testWidgets('con problemas: chip de estado y qué hacer', (tester) async {
       await _montar(
         tester,
-        PagosPaymentTile(
-          pago: _pago(status: PaymentStatus.failed),
-          onEliminarFallido: () => eliminados++,
-        ),
+        PagosPaymentTile(pago: _pago(status: PaymentStatus.failed)),
       );
 
       expect(find.text('CON PROBLEMAS'), findsOneWidget);
       expect(find.text(textoPagoFallido), findsOneWidget);
-      await tester.tap(find.text('ELIMINAR E INTENTAR NUEVAMENTE'));
-      expect(eliminados, 1);
-    });
-
-    testWidgets('el botón de eliminar cabe sin recortarse en 375 pt', (
-      tester,
-    ) async {
-      await _montar(
-        tester,
-        PagosPaymentTile(
-          pago: _pago(status: PaymentStatus.failed),
-          onEliminarFallido: () {},
-        ),
-      );
-
-      final texto = tester.widget<Text>(
-        find.text('ELIMINAR E INTENTAR NUEVAMENTE'),
-      );
-      final render = tester.renderObject<RenderBox>(
-        find.text('ELIMINAR E INTENTAR NUEVAMENTE'),
-      );
-      final pintor = TextPainter(
-        text: TextSpan(text: texto.data, style: texto.style),
-        maxLines: 1,
-        textDirection: TextDirection.ltr,
-      )..layout();
-      expect(
-        pintor.width,
-        lessThanOrEqualTo(render.size.width + 0.5),
-        reason: 'el texto no debe terminar con puntos suspensivos',
-      );
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('montos grandes y nombres largos no desbordan', (tester) async {
@@ -438,7 +425,6 @@ void main() {
             plan: 'Plan Trimestral Ilimitado Con Todas Las Clases Incluidas',
             status: PaymentStatus.failed,
           ),
-          onEliminarFallido: () {},
         ),
       );
       expect(find.text(r'$1.250.000'), findsOneWidget);
@@ -448,7 +434,7 @@ void main() {
 
   group('PagosHistorial', () {
     Widget historial(AsyncSnapshot<List<Payment>> snapshot) =>
-        PagosHistorial(snapshot: snapshot, onEliminarFallido: (_) {});
+        PagosHistorial(snapshot: snapshot);
 
     testWidgets('cargando: spinner', (tester) async {
       await _montar(
@@ -507,83 +493,6 @@ void main() {
       expect(find.text(r'$45.000'), findsOneWidget);
       expect(find.text(r'$25.000'), findsOneWidget);
       expect(find.text('APROBADO'), findsNWidgets(2));
-    });
-
-    testWidgets('eliminar entrega el pago correcto', (tester) async {
-      Payment? eliminado;
-      await _montar(
-        tester,
-        PagosHistorial(
-          snapshot: AsyncSnapshot<List<Payment>>.withData(
-            ConnectionState.active,
-            [_pago(id: 'ok'), _pago(id: 'malo', status: PaymentStatus.failed)],
-          ),
-          onEliminarFallido: (p) => eliminado = p,
-        ),
-      );
-      await tester.tap(find.text('ELIMINAR E INTENTAR NUEVAMENTE'));
-      expect(eliminado?.id, 'malo');
-    });
-  });
-
-  group('PagosConfirmarEliminar', () {
-    Future<void> abrir(
-      WidgetTester tester,
-      void Function(bool?) alCerrar,
-    ) async {
-      _vista(tester, alto: 812);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () async {
-                    alCerrar(
-                      await showDashSheet<bool>(
-                        context,
-                        builder: (_) => const PagosConfirmarEliminar(),
-                      ),
-                    );
-                  },
-                  child: const Text('abrir'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('abrir'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('muestra el texto de siempre en una hoja', (tester) async {
-      await abrir(tester, (_) {});
-
-      expect(find.text('¿ELIMINAR PAGO FALLIDO?'), findsOneWidget);
-      expect(
-        find.text(
-          'Esto eliminará el registro del pago fallido y podrás intentar subir el comprobante nuevamente.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(AlertDialog), findsNothing);
-    });
-
-    testWidgets('Eliminar devuelve true', (tester) async {
-      bool? resultado;
-      await abrir(tester, (r) => resultado = r);
-      await tester.tap(find.text('ELIMINAR'));
-      await tester.pumpAndSettle();
-      expect(resultado, isTrue);
-    });
-
-    testWidgets('Cancelar devuelve false', (tester) async {
-      bool? resultado;
-      await abrir(tester, (r) => resultado = r);
-      await tester.tap(find.text('CANCELAR'));
-      await tester.pumpAndSettle();
-      expect(resultado, isFalse);
     });
   });
 

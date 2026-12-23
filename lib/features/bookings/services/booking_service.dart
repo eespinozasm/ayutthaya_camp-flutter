@@ -7,6 +7,7 @@ import '../../../core/services/notification_service.dart';
 import '../../../core/config/app_constants.dart';
 import '../../../core/services/attendance_window.dart';
 import '../../../core/services/chilean_holidays.dart';
+import '../../payments/membership.dart';
 
 class BookingService {
   final FirebaseFirestore _firestore;
@@ -505,8 +506,10 @@ class BookingService {
     };
   }
 
-  /// Verificar límite de clases según el plan del usuario
+  /// Con los cobros activos: que tenga la membresía al día para la fecha de
+  /// la clase y que no haya usado todas las clases de su plan.
   Future<void> _checkClassLimit(String userId, DateTime classDate) async {
+    if (AppFlags.freeAccessPhase) return;
     try {
       // Obtener información del usuario
       final userDoc = await _firestore.collection('users').doc(userId).get();
@@ -516,6 +519,18 @@ class BookingService {
       }
 
       final userData = userDoc.data()!;
+      final estado = userData['membershipStatus'] ?? 'none';
+      final vence = (userData['expirationDate'] as Timestamp?)?.toDate();
+      if (userData['role'] != 'admin') {
+        if (!membresiaActiva(estado, vence, DateTime.now())) {
+          throw _MembresiaException(_getMembershipBlockMessage(estado));
+        }
+        if (vence != null && classDate.isAfter(vence)) {
+          throw _MembresiaException(
+            'Tu plan vence antes de esa clase. Renuévalo para reservarla.',
+          );
+        }
+      }
       final classesPerMonth = userData['classesPerMonth'];
 
       // Si classesPerMonth es null, es plan ilimitado
@@ -540,6 +555,8 @@ class BookingService {
           'Ya has agendado $bookedThisMonth clases este mes.',
         );
       }
+    } on _MembresiaException {
+      rethrow;
     } catch (e) {
       // Re-lanzar excepciones conocidas
       if (e.toString().contains('límite')) {
@@ -631,7 +648,12 @@ class BookingService {
         final membershipStatus = userData['membershipStatus'] ?? 'none';
 
         // Validar estado de membresía
-        if (membershipStatus != 'active') {
+        final vence = (userData['expirationDate'] as Timestamp?)?.toDate();
+        if (!membresiaActiva(
+          membershipStatus,
+          vence,
+          ahora ?? DateTime.now(),
+        )) {
           return {
             'success': false,
             'message': _getMembershipBlockMessage(membershipStatus),
@@ -642,10 +664,9 @@ class BookingService {
 
         // Validar límite de clases del plan
         if (MembershipConstants.enforcePlanLimits) {
-          final plan = userData['plan'];
-          if (plan != null && plan['classesPerMonth'] != null) {
+          final limit = userData['classesPerMonth'] as int?;
+          if (limit != null) {
             final classesThisMonth = await _getAttendedClassesThisMonth(userId);
-            final limit = plan['classesPerMonth'] as int;
 
             if (classesThisMonth >= limit) {
               return {
@@ -872,7 +893,8 @@ class BookingService {
         return AppMessages.membershipNone;
       case 'pending':
         return AppMessages.membershipPending;
-      case 'inactive':
+      // Llega 'active' cuando la fecha ya pasó y aún no se marcó.
+      case 'active' || 'inactive' || 'expired':
         return AppMessages.membershipInactive;
       default:
         return AppMessages.membershipUnknown;
@@ -906,4 +928,14 @@ class BookingService {
       return 0;
     }
   }
+}
+
+/// La membresía no permite reservar. Se muestra tal cual al alumno.
+class _MembresiaException implements Exception {
+  final String mensaje;
+
+  _MembresiaException(this.mensaje);
+
+  @override
+  String toString() => 'Exception: $mensaje';
 }

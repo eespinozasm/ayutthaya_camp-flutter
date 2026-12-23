@@ -6,6 +6,7 @@ import '../../../../core/config/app_constants.dart';
 import '../../../../core/error/error_handler.dart';
 import '../../../../core/services/auth_email_service.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../payments/membership.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseAuth _auth;
@@ -55,14 +56,20 @@ class AuthViewModel extends ChangeNotifier {
   DateTime? get expirationDate => _expirationDate;
 
   /// Verificar si el usuario tiene membresía activa
-  bool get hasActiveMembership => _membershipStatus == 'active';
+  bool get hasActiveMembership =>
+      membresiaActiva(_membershipStatus, _expirationDate, DateTime.now());
 
   /// Verificar si el usuario necesita pagar matrícula
   bool get needsEnrollment =>
       _membershipStatus == 'none' || _membershipStatus == 'pending';
 
   /// Verificar si la membresía expiró
-  bool get isMembershipExpired => _membershipStatus == 'expired';
+  bool get isMembershipExpired =>
+      membresiaVencida(_membershipStatus, _expirationDate, DateTime.now());
+
+  /// Dueños: registran, aprueban y anulan pagos. Los coaches
+  /// (classVisibility 'own') no. El servidor aplica la misma regla.
+  bool get canManagePayments => isAdmin && _classVisibility != 'own';
 
   AuthViewModel({FirebaseAuth? auth, FirebaseFirestore? firestore})
     : _auth = auth ?? FirebaseAuth.instance,

@@ -4,7 +4,10 @@ import '../models/payment.dart';
 import '../services/payment_service.dart';
 
 class PaymentViewModel extends ChangeNotifier {
-  final PaymentService _service = PaymentService();
+  final PaymentService _service;
+
+  PaymentViewModel({PaymentService? service})
+    : _service = service ?? PaymentService();
 
   bool _loading = false;
   String? _error;
@@ -12,15 +15,12 @@ class PaymentViewModel extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
 
-  /// Crear pago con comprobante
+  /// Informa un pago del alumno. Devuelve false si falla (ver [error]).
   Future<bool> createPayment({
     required String userId,
-    required String userName,
-    required String userEmail,
     required PaymentType type,
-    required double amount,
-    required String plan,
-    String? enrollmentPlan,
+    required PaymentMethod method,
+    required String planId,
     required DateTime paymentDate,
     File? receiptFile,
     Uint8List? receiptBytes,
@@ -33,26 +33,21 @@ class PaymentViewModel extends ChangeNotifier {
     try {
       await _service.createPayment(
         userId: userId,
-        userName: userName,
-        userEmail: userEmail,
         type: type,
-        amount: amount,
-        plan: plan,
-        enrollmentPlan: enrollmentPlan,
+        method: method,
+        planId: planId,
         paymentDate: paymentDate,
         receiptFile: receiptFile,
         receiptBytes: receiptBytes,
         receiptFileName: receiptFileName,
       );
-
-      _loading = false;
-      notifyListeners();
       return true;
     } catch (e) {
       _error = e.toString();
+      return false;
+    } finally {
       _loading = false;
       notifyListeners();
-      return false;
     }
   }
 
@@ -61,101 +56,20 @@ class PaymentViewModel extends ChangeNotifier {
     return _service.getUserPayments(userId);
   }
 
-  /// Obtener todos los pagos (admin)
-  Stream<List<Payment>> getAllPayments() {
-    return _service.getAllPayments();
-  }
+  String nuevoId() => _service.nuevoId();
 
-  /// Obtener pagos por estado (admin)
-  Stream<List<Payment>> getPaymentsByStatus(PaymentStatus status) {
-    return _service.getPaymentsByStatus(status);
-  }
-
-  /// Aprobar pago (admin)
-  Future<bool> approvePayment(String paymentId, String adminId) async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      await _service.approvePayment(paymentId, adminId);
-      _loading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString();
-      _loading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Rechazar pago (admin)
-  Future<bool> rejectPayment(
-    String paymentId,
-    String adminId,
-    String reason,
-  ) async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      await _service.rejectPayment(paymentId, adminId, reason);
-      _loading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString();
-      _loading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Verificar si tiene matrícula aprobada
-  Future<bool> hasApprovedEnrollment(String userId) async {
-    try {
-      return await _service.hasApprovedEnrollment(userId);
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Eliminar pago fallido (para permitir reintento)
-  Future<bool> deleteFailedPayment(String paymentId) async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      await _service.deleteFailedPayment(paymentId);
-      _loading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = e.toString();
-      _loading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
-  /// Obtener pagos fallidos del usuario
-  Future<List<Payment>> getFailedPayments(String userId) async {
-    try {
-      return await _service.getFailedPayments(userId);
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-      return [];
-    }
-  }
-
-  void clearError() {
-    _error = null;
-    notifyListeners();
-  }
+  /// Registra un pago recibido por un dueño. Lanza si el servidor lo rechaza.
+  Future<void> registerPayment({
+    required String requestId,
+    required String userId,
+    required String planId,
+    required PaymentMethod method,
+    required bool conMatricula,
+  }) => _service.registerPayment(
+    requestId: requestId,
+    userId: userId,
+    planId: planId,
+    method: method,
+    conMatricula: conMatricula,
+  );
 }

@@ -19,6 +19,7 @@ class AdminPagosList extends StatefulWidget {
   final ValueChanged<Payment> onReceipt;
   final ValueChanged<Payment> onApprove;
   final ValueChanged<Payment> onReject;
+  final ValueChanged<Payment> onVoid;
 
   const AdminPagosList({
     super.key,
@@ -28,6 +29,7 @@ class AdminPagosList extends StatefulWidget {
     required this.onReceipt,
     required this.onApprove,
     required this.onReject,
+    required this.onVoid,
   });
 
   @override
@@ -117,6 +119,9 @@ class _AdminPagosListState extends State<AdminPagosList> {
                           : null,
                       onReject: pendiente
                           ? () => widget.onReject(payment)
+                          : null,
+                      onVoid: widget.tab == AdminPagosTab.aprobados
+                          ? () => widget.onVoid(payment)
                           : null,
                     );
                   },

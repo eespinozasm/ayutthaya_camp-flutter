@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'firebase_env.dart';
 import 'app/app.dart';
+import 'core/config/app_constants.dart';
 import 'core/services/config_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/ui/dash_system_ui.dart';
@@ -35,6 +36,7 @@ Future<void> main() async {
   try {
     final configService = ConfigService();
     await configService.loadConfig();
+    AppFlags.cobrosActivos = configService.chargingEnabled;
 
     // Verificar modo mantenimiento
     if (configService.isMaintenanceMode) {

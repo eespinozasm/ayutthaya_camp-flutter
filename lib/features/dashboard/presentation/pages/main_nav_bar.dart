@@ -74,6 +74,7 @@ class _MainNavBarState extends State<MainNavBar> {
           id: 'pagos',
           icon: Icons.payments_rounded,
           label: 'Pagos',
+          tourId: TourIds.pagos,
           pageBuilder: (_) => const PagosPage(),
         ),
     ];

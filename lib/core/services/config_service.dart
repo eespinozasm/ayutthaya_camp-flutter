@@ -74,6 +74,10 @@ class ConfigService {
     return (_paymentSettings?[key] as T?) ?? defaultValue;
   }
 
+  /// ¿Se cobran las mensualidades? Apagado hasta que se active a propósito.
+  bool get chargingEnabled =>
+      getPaymentSetting<bool>('charging_enabled', defaultValue: false) ?? false;
+
   /// Verificar si una feature está habilitada
   bool isFeatureEnabled(String featureName, {bool defaultValue = false}) {
     return _featureFlags?[featureName] ?? defaultValue;

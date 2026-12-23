@@ -23,6 +23,11 @@ Payment _pago(
   DateTime? reviewedAt,
   String? reason,
   String receiptUrl = 'https://example.com/comprobante.jpg',
+  PaymentMethod? method,
+  String? enrollmentPlan,
+  String? reviewedByName,
+  String? voidReason,
+  DateTime? voidedAt,
 }) {
   return Payment(
     id: id,
@@ -37,6 +42,11 @@ Payment _pago(
     status: status,
     reviewedAt: reviewedAt,
     rejectionReason: reason,
+    method: method,
+    enrollmentPlan: enrollmentPlan,
+    reviewedByName: reviewedByName,
+    voidReason: voidReason,
+    voidedAt: voidedAt,
     createdAt: DateTime(2026, 12, 21),
   );
 }
@@ -79,6 +89,15 @@ class _FakeSource extends AdminPagosSource {
   Future<void> rechazar(String paymentId, String motivo) async {
     rechazadas.add((paymentId, motivo));
   }
+
+  final anuladas = <(String, String)>[];
+  Object? fallaAlAnular;
+
+  @override
+  Future<void> anular(String paymentId, String motivo) async {
+    if (fallaAlAnular != null) throw fallaAlAnular!;
+    anuladas.add((paymentId, motivo));
+  }
 }
 
 Future<void> _pump(
@@ -117,6 +136,102 @@ Finder _k(String key) => find.byKey(ValueKey(key));
 void main() {
   setUpAll(cargarFuentesReales);
 
+  group('efectivo y anulación', () {
+    testWidgets('en efectivo no hay comprobante que ver, solo aprobar', (
+      tester,
+    ) async {
+      final source = _FakeSource(
+        pending: [
+          _pago(
+            'e1',
+            plan: 'Matrícula',
+            enrollmentPlan: 'Plan Guerrero',
+            receiptUrl: '',
+            method: PaymentMethod.cash,
+          ),
+        ],
+      );
+      await _pump(tester, source);
+      expect(find.text('Plan Guerrero · 21 dic · Efectivo'), findsOneWidget);
+      expect(_k('admin-pagos-comprobante-e1'), findsNothing);
+
+      await tester.tap(_k('admin-pagos-aprobar-e1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_k('admin-pagos-aprobar-confirmar'));
+      await tester.pumpAndSettle();
+      expect(source.aprobadas, ['e1']);
+      expect(tester.takeException(), isNull);
+    });
+
+    Future<void> anular(WidgetTester tester, _FakeSource source) async {
+      await _pump(tester, source);
+      await tester.tap(find.text('APROBADOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aprobado: 21 dic 2026 · Francisco'), findsOneWidget);
+      await tester.tap(_k('admin-pagos-anular-a1'));
+      await tester.pumpAndSettle();
+      expect(find.text('ANULAR PAGO'), findsOneWidget);
+
+      // Sin motivo no se anula.
+      await tester.tap(_k('admin-pagos-rechazar-confirmar'));
+      await tester.pumpAndSettle();
+      expect(source.anuladas, isEmpty);
+
+      await tester.enterText(find.byType(TextFormField), 'Plan equivocado');
+      await tester.tap(_k('admin-pagos-rechazar-confirmar'));
+      await tester.pumpAndSettle();
+    }
+
+    _FakeSource conAprobado() => _FakeSource(
+      approved: [
+        _pago(
+          'a1',
+          status: PaymentStatus.approved,
+          reviewedAt: DateTime(2026, 12, 21),
+          reviewedByName: 'Francisco',
+          receiptUrl: '',
+          method: PaymentMethod.pos,
+        ),
+      ],
+    );
+
+    testWidgets('anular un aprobado pide el motivo', (tester) async {
+      final source = conAprobado();
+      await anular(tester, source);
+      expect(source.anuladas, [('a1', 'Plan equivocado')]);
+    });
+
+    testWidgets('si no se puede anular muestra por qué', (tester) async {
+      final source = conAprobado()
+        ..fallaAlAnular = Exception('Anula primero ese.');
+      await anular(tester, source);
+      expect(
+        find.text('No se pudo anular: Anula primero ese.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('los anulados aparecen junto a los rechazados', (tester) async {
+      await _pump(
+        tester,
+        _FakeSource(
+          rejected: [
+            _pago(
+              'v1',
+              status: PaymentStatus.voided,
+              voidReason: 'Plan equivocado',
+              voidedAt: DateTime(2026, 12, 22),
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.text('RECHAZADOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anulado: 22 dic 2026'), findsOneWidget);
+      expect(find.text('Motivo: Plan equivocado'), findsOneWidget);
+    });
+  });
+
   group('encabezado y selector', () {
     testWidgets('muestra el título, el subtítulo y el conteo de pendientes', (
       tester,
@@ -124,7 +239,7 @@ void main() {
       await _pump(tester, _FakeSource(pending: _dosPendientes()));
 
       expect(find.text('PAGOS'), findsOneWidget);
-      expect(find.text('Revisión de comprobantes'), findsOneWidget);
+      expect(find.text('Revisión de pagos'), findsOneWidget);
       expect(find.text('PENDIENTES · 2'), findsOneWidget);
       expect(find.text('APROBADOS'), findsOneWidget);
       expect(find.text('RECHAZADOS'), findsOneWidget);
@@ -482,7 +597,7 @@ void main() {
 
       expect(_k('admin-pagos-procesando'), findsNothing);
       expect(
-        find.text('Error al aprobar el pago: Exception: boom'),
+        find.text('Error al aprobar el pago: boom'),
         findsOneWidget,
       );
     });

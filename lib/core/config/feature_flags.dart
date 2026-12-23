@@ -11,10 +11,9 @@ class FeatureFlags {
   static const bool showAgendarTab = true;
   static const bool showMisClasesTab = true;
 
-  /// Oculto durante la Fase 1 de acceso libre (sin membresías ni pagos).
-  /// Cambiar a `true` (o terminar la fase en [AppFlags.freeAccessPhase])
-  /// para que el tab Pagos reaparezca.
-  static const bool showPagosTab = !AppFlags.freeAccessPhase;
+  /// Oculto durante la Fase 1 de acceso libre (sin membresías ni pagos):
+  /// aparece al activar los cobros.
+  static bool get showPagosTab => AppFlags.cobrosActivos;
 
   /// Check-in por QR (botón central del nav): oculto en web.
   /// El QR del gimnasio se escanea presencialmente con el teléfono; en el

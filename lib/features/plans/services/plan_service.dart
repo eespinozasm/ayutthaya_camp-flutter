@@ -3,102 +3,38 @@ import 'package:flutter/foundation.dart';
 import '../models/plan.dart';
 
 class PlanService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore;
+
+  PlanService({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   // Nombre de la colección de escuelas
   static const String schoolsCollection = 'schools';
   // ID de tu escuela
   static const String schoolId = 'ayutthaya-camp';
 
-  /// Obtener todos los planes activos desde la subcollección
-  Stream<List<Plan>> getActivePlans() {
-    debugPrint('=== PlanService.getActivePlans ===');
-    debugPrint('Ruta completa: $schoolsCollection/$schoolId/planes');
+  /// Los mismos planes que usa el servidor para cobrar.
+  CollectionReference<Map<String, dynamic>> get _planes =>
+      _firestore.collection('plans');
 
-    return _firestore
-        .collection(schoolsCollection)
-        .doc(schoolId)
-        .collection('planes')
-        .snapshots()
-        .map((snapshot) {
-          debugPrint('Total documentos en "planes": ${snapshot.docs.length}');
-
-          if (snapshot.docs.isEmpty) {
-            debugPrint('❌ NO HAY DOCUMENTOS en la subcollección "planes"');
-            debugPrint('Verifica en Firebase Console que exista:');
-            debugPrint('  - Colección: $schoolsCollection');
-            debugPrint('  - Documento: $schoolId');
-            debugPrint('  - Subcolección: planes');
-            return <Plan>[];
-          }
-
-          final allPlans = snapshot.docs.map((doc) {
-            debugPrint('---');
-            debugPrint('Documento ID: ${doc.id}');
-            debugPrint('Datos completos: ${doc.data()}');
-
-            try {
-              final plan = Plan.fromFirestore(doc);
-              debugPrint(
-                '✅ Plan parseado: ${plan.name} - \$${plan.price} - active: ${plan.active}',
-              );
-              return plan;
-            } catch (e) {
-              debugPrint('❌ ERROR al parsear plan: $e');
-              rethrow;
-            }
-          }).toList();
-
-          // Filtrar solo los activos
-          final activePlans = allPlans.where((plan) => plan.active).toList();
-          debugPrint(
-            'Planes activos: ${activePlans.length} de ${allPlans.length}',
-          );
-
-          // Ordenar por displayOrder
-          activePlans.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-
-          for (var plan in activePlans) {
-            debugPrint(
-              '  ✓ ${plan.name} (\$${plan.price}) - order: ${plan.displayOrder}',
-            );
-          }
-
-          return activePlans;
-        })
-        .handleError((error, stackTrace) {
-          debugPrint('❌ ERROR STREAM en getActivePlans: $error');
-          debugPrint('StackTrace: $stackTrace');
-          throw error;
-        });
-  }
+  /// Obtener todos los planes activos
+  Stream<List<Plan>> getActivePlans() => _planes.snapshots().map(
+    (snapshot) =>
+        snapshot.docs.map(Plan.fromFirestore).where((p) => p.active).toList()
+          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
+  );
 
   /// Obtener todos los planes (admin)
-  Stream<List<Plan>> getAllPlans() {
-    return _firestore
-        .collection(schoolsCollection)
-        .doc(schoolId)
-        .collection('planes')
-        .orderBy('displayOrder')
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) => Plan.fromFirestore(doc)).toList();
-        });
-  }
+  Stream<List<Plan>> getAllPlans() => _planes
+      .orderBy('displayOrder')
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(Plan.fromFirestore).toList());
 
   /// Obtener un plan por ID
   Future<Plan?> getPlanById(String planId) async {
     try {
-      final doc = await _firestore
-          .collection(schoolsCollection)
-          .doc(schoolId)
-          .collection('planes')
-          .doc(planId)
-          .get();
-      if (doc.exists) {
-        return Plan.fromFirestore(doc);
-      }
-      return null;
+      final doc = await _planes.doc(planId).get();
+      return doc.exists ? Plan.fromFirestore(doc) : null;
     } catch (e) {
       throw Exception('Error al obtener plan: $e');
     }
@@ -107,12 +43,7 @@ class PlanService {
   /// Crear un plan (admin)
   Future<String> createPlan(Plan plan) async {
     try {
-      final docRef = await _firestore
-          .collection(schoolsCollection)
-          .doc(schoolId)
-          .collection('planes')
-          .add(plan.toMap());
-      return docRef.id;
+      return (await _planes.add(plan.toMap())).id;
     } catch (e) {
       throw Exception('Error al crear plan: $e');
     }
@@ -121,12 +52,10 @@ class PlanService {
   /// Actualizar un plan (admin)
   Future<void> updatePlan(String planId, Map<String, dynamic> data) async {
     try {
-      await _firestore
-          .collection(schoolsCollection)
-          .doc(schoolId)
-          .collection('planes')
-          .doc(planId)
-          .update({...data, 'updatedAt': FieldValue.serverTimestamp()});
+      await _planes.doc(planId).update({
+        ...data,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     } catch (e) {
       throw Exception('Error al actualizar plan: $e');
     }
@@ -135,12 +64,10 @@ class PlanService {
   /// Eliminar un plan (admin) - soft delete
   Future<void> deletePlan(String planId) async {
     try {
-      await _firestore
-          .collection(schoolsCollection)
-          .doc(schoolId)
-          .collection('planes')
-          .doc(planId)
-          .update({'active': false, 'updatedAt': FieldValue.serverTimestamp()});
+      await _planes.doc(planId).update({
+        'active': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     } catch (e) {
       throw Exception('Error al eliminar plan: $e');
     }

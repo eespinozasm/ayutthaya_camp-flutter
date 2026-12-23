@@ -10,6 +10,26 @@ enum PaymentStatus {
   approved, // Aprobado
   rejected, // Rechazado
   failed, // Fallido (error al procesar)
+  voided, // Anulado por un dueño después de aprobado
+}
+
+/// Medio de pago. Efectivo, transferencia y tarjeta los confirma un dueño.
+enum PaymentMethod {
+  transfer('Transferencia'),
+  cash('Efectivo'),
+  pos('Tarjeta'),
+  webpay('Webpay');
+
+  final String etiqueta;
+
+  const PaymentMethod(this.etiqueta);
+
+  static PaymentMethod? desde(Object? nombre) {
+    for (final metodo in values) {
+      if (metodo.name == nombre) return metodo;
+    }
+    return null;
+  }
 }
 
 class Payment {
@@ -18,20 +38,30 @@ class Payment {
   final String userName;
   final String userEmail;
   final PaymentType type;
+
+  /// Null en los pagos anteriores a que existiera el medio de pago.
+  final PaymentMethod? method;
   final double amount;
   final String plan;
   // Para pagos de matrícula: nombre del plan mensual elegido al momento de
-  // pagar la matrícula. Al aprobar la matrícula se usa para asignar el plan
-  // al user doc (planName, classesPerMonth, durationDays) y arrancar la
-  // mensualidad junto con la matrícula. Null para pagos mensuales o
-  // matrículas viejas creadas antes de este campo.
+  // pagar la matrícula, que parte junto con ella. Null para pagos mensuales
+  // o matrículas viejas creadas antes de este campo.
   final String? enrollmentPlan;
   final DateTime paymentDate;
+
+  /// Vacío si el medio no lleva comprobante (efectivo, tarjeta).
   final String receiptUrl;
   final PaymentStatus status;
   final String? rejectionReason;
   final String? reviewedBy;
+  final String? reviewedByName;
   final DateTime? reviewedAt;
+
+  /// Hasta cuándo dejó activo al alumno.
+  final DateTime? periodEnd;
+  final String? voidReason;
+  final String? voidedByName;
+  final DateTime? voidedAt;
   final DateTime createdAt;
 
   Payment({
@@ -40,6 +70,7 @@ class Payment {
     required this.userName,
     required this.userEmail,
     required this.type,
+    this.method,
     required this.amount,
     required this.plan,
     this.enrollmentPlan,
@@ -48,9 +79,16 @@ class Payment {
     this.status = PaymentStatus.pending,
     this.rejectionReason,
     this.reviewedBy,
+    this.reviewedByName,
     this.reviewedAt,
+    this.periodEnd,
+    this.voidReason,
+    this.voidedByName,
+    this.voidedAt,
     required this.createdAt,
   });
+
+  bool get tieneComprobante => receiptUrl.isNotEmpty;
 
   // Convert to Map for Firestore
   Map<String, dynamic> toMap() {
@@ -59,6 +97,7 @@ class Payment {
       'userName': userName,
       'userEmail': userEmail,
       'type': type.name,
+      'method': method?.name,
       'amount': amount,
       'plan': plan,
       'enrollmentPlan': enrollmentPlan,
@@ -75,6 +114,7 @@ class Payment {
   // Create from Firestore document
   factory Payment.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    DateTime? fecha(String campo) => (data[campo] as Timestamp?)?.toDate();
 
     return Payment(
       id: doc.id,
@@ -85,6 +125,7 @@ class Payment {
         (e) => e.name == data['type'],
         orElse: () => PaymentType.monthly,
       ),
+      method: PaymentMethod.desde(data['method']),
       amount: (data['amount'] ?? 0).toDouble(),
       plan: data['plan'] ?? 'Mensual',
       enrollmentPlan: data['enrollmentPlan'] as String?,
@@ -96,9 +137,12 @@ class Payment {
       ),
       rejectionReason: data['rejectionReason'],
       reviewedBy: data['reviewedBy'],
-      reviewedAt: data['reviewedAt'] != null
-          ? (data['reviewedAt'] as Timestamp).toDate()
-          : null,
+      reviewedByName: data['reviewedByName'],
+      reviewedAt: fecha('reviewedAt'),
+      periodEnd: fecha('periodEnd'),
+      voidReason: data['voidReason'],
+      voidedByName: data['voidedByName'],
+      voidedAt: fecha('voidedAt'),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
     );
   }

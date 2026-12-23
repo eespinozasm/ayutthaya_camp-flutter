@@ -45,7 +45,7 @@ class MembershipGuard extends StatelessWidget {
     String message;
     Color iconColor;
 
-    if (authVM.needsEnrollment) {
+    if (authVM.membershipStatus == 'none') {
       // Usuario no matriculado
       icon = Icons.how_to_reg;
       iconColor = Colors.orangeAccent;

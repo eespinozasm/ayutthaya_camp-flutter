@@ -11,17 +11,21 @@ import '../../../payments/models/payment.dart';
 import '../../../plans/models/plan.dart';
 import '../../../plans/viewmodels/plan_viewmodel.dart';
 import 'pagos_logic.dart';
+import 'pagos_medio_tile.dart';
 import 'pagos_receipt_picker.dart';
 import 'pagos_widgets.dart';
 
 /// Datos del pago que la hoja entrega a la pantalla al enviar.
 class PagoParaEnviar {
+  final PaymentMethod metodo;
   final double monto;
   final DateTime fecha;
+
+  /// Comprobante: solo en transferencias.
   final File? archivo;
   final Uint8List? bytes;
   final String? nombreArchivo;
-  final String? planId;
+  final String planId;
 
   /// Para una matrícula el pago se registra con el nombre "Matrícula" y el
   /// plan elegido viaja en [planMatricula]; en una mensualidad es el plan
@@ -33,6 +37,7 @@ class PagoParaEnviar {
   final String? planMatricula;
 
   const PagoParaEnviar({
+    this.metodo = PaymentMethod.transfer,
     required this.monto,
     required this.fecha,
     required this.archivo,
@@ -44,8 +49,8 @@ class PagoParaEnviar {
   });
 }
 
-/// Hoja de pago: elige el plan, muestra el total y recoge el comprobante de
-/// la transferencia. Se abre con `showDashSheet`.
+/// Hoja de pago: elige el plan y el medio, muestra el total y, si es una
+/// transferencia, recoge el comprobante. Se abre con `showDashSheet`.
 class PaymentReceiptModal extends StatefulWidget {
   final PaymentType tipo;
 
@@ -84,6 +89,7 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
   // mostrar de nuevo el spinner) cada vez que se elige un plan.
   late final Stream<List<Plan>> _planesStream;
 
+  PaymentMethod _metodo = PaymentMethod.transfer;
   DateTime _fecha = DateTime.now();
   ComprobanteElegido? _comprobante;
 
@@ -97,6 +103,7 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
   _Aviso? _aviso;
 
   bool get _esMatricula => widget.tipo == PaymentType.enrollment;
+  bool get _porTransferencia => _metodo == PaymentMethod.transfer;
 
   /// Plan elegido según la última lista recibida: así el precio y el envío
   /// siempre usan el dato vigente.
@@ -209,8 +216,8 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
       return;
     }
 
-    final comprobante = _comprobante;
-    if (comprobante == null) {
+    final comprobante = _porTransferencia ? _comprobante : null;
+    if (_porTransferencia && comprobante == null) {
       setState(
         () => _aviso = const _Aviso(
           'Por favor selecciona un comprobante',
@@ -231,16 +238,17 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
     // campo `enrollmentPlan`, que se usa para asignar planName y
     // classesPerMonth al alumno al aprobar.
     final pago = PagoParaEnviar(
+      metodo: _metodo,
       monto: totalAPagar(
         tipo: widget.tipo,
         precioMatricula: _precioMatricula,
         plan: plan,
       ),
-      fecha: _fecha,
-      archivo: comprobante.file,
-      bytes: comprobante.bytes,
-      nombreArchivo: comprobante.nombre,
-      planId: plan.id,
+      fecha: _porTransferencia ? _fecha : DateTime.now(),
+      archivo: comprobante?.file,
+      bytes: comprobante?.bytes,
+      nombreArchivo: comprobante?.nombre,
+      planId: clavePlan(plan),
       nombrePlan: _esMatricula ? 'Matrícula' : plan.name,
       planMatricula: _esMatricula ? plan.name : null,
     );
@@ -289,58 +297,54 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
         const SizedBox(height: 9),
         _buildPlanes(),
         const SizedBox(height: 16),
-        _CampoFecha(fecha: _fecha, onTap: _elegirFecha),
-        const SizedBox(height: 18),
-        const DashLabel('Comprobante'),
+        const DashLabel('Cómo vas a pagar'),
         const SizedBox(height: 9),
-        if (_comprobante == null)
-          Row(
-            children: [
-              Expanded(
-                child: _FuenteTile(
-                  icono: Icons.photo_library_outlined,
-                  etiqueta: 'Galería',
-                  onTap: () => _elegirComprobante(_selector.galeria),
-                ),
+        Row(
+          children: [
+            Expanded(
+              child: MedioDePagoTile(
+                medio: PaymentMethod.transfer,
+                icono: Icons.account_balance_outlined,
+                elegido: _porTransferencia,
+                onTap: () => _elegirMetodo(PaymentMethod.transfer),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _FuenteTile(
-                  icono: Icons.description_outlined,
-                  etiqueta: 'Documento',
-                  onTap: () => _elegirComprobante(_selector.documento),
-                ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: MedioDePagoTile(
+                medio: PaymentMethod.cash,
+                icono: Icons.payments_outlined,
+                elegido: !_porTransferencia,
+                onTap: () => _elegirMetodo(PaymentMethod.cash),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _FuenteTile(
-                  icono: Icons.photo_camera_outlined,
-                  etiqueta: 'Cámara',
-                  onTap: () => _elegirComprobante(_selector.camara),
-                ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_porTransferencia)
+          ..._datosTransferencia()
+        else
+          _CajaMensaje(
+            child: Text(
+              'Avisa aquí y paga en el gimnasio. Tu membresía se activa '
+              'cuando confirmen que recibieron el dinero.',
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.35,
+                color: Colors.white.withValues(alpha: 0.8),
               ),
-            ],
-          )
-        else ...[
-          PagosComprobantePreview(comprobante: _comprobante!),
-          const SizedBox(height: 10),
-          DashButton(
-            label: 'Eliminar archivo',
-            icon: Icons.delete_outline_rounded,
-            kind: DashButtonKind.danger,
-            height: 44,
-            fontSize: 15,
-            onPressed: _enviando ? null : _quitarComprobante,
+            ),
           ),
-        ],
         if (_aviso != null) ...[
           const SizedBox(height: 14),
           _AvisoCaja(aviso: _aviso!, onAjustes: _selector.abrirAjustes),
         ],
         const SizedBox(height: 18),
         DashButton(
-          label: 'Enviar comprobante',
-          icon: Icons.send_rounded,
+          label: _porTransferencia
+              ? 'Enviar comprobante'
+              : 'Pagaré en efectivo',
+          icon: _porTransferencia ? Icons.send_rounded : Icons.check_rounded,
           height: 54,
           fontSize: 19,
           loading: _enviando,
@@ -349,6 +353,58 @@ class _PaymentReceiptModalState extends State<PaymentReceiptModal> {
       ],
     );
   }
+
+  void _elegirMetodo(PaymentMethod metodo) => setState(() {
+    _metodo = metodo;
+    _aviso = null;
+  });
+
+  List<Widget> _datosTransferencia() => [
+    _CampoFecha(fecha: _fecha, onTap: _elegirFecha),
+    const SizedBox(height: 18),
+    const DashLabel('Comprobante'),
+    const SizedBox(height: 9),
+    if (_comprobante == null)
+      Row(
+        children: [
+          Expanded(
+            child: _FuenteTile(
+              icono: Icons.photo_library_outlined,
+              etiqueta: 'Galería',
+              onTap: () => _elegirComprobante(_selector.galeria),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _FuenteTile(
+              icono: Icons.description_outlined,
+              etiqueta: 'Documento',
+              onTap: () => _elegirComprobante(_selector.documento),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _FuenteTile(
+              icono: Icons.photo_camera_outlined,
+              etiqueta: 'Cámara',
+              onTap: () => _elegirComprobante(_selector.camara),
+            ),
+          ),
+        ],
+      )
+    else ...[
+      PagosComprobantePreview(comprobante: _comprobante!),
+      const SizedBox(height: 10),
+      DashButton(
+        label: 'Eliminar archivo',
+        icon: Icons.delete_outline_rounded,
+        kind: DashButtonKind.danger,
+        height: 44,
+        fontSize: 15,
+        onPressed: _enviando ? null : _quitarComprobante,
+      ),
+    ],
+  ];
 
   Widget _buildPlanes() {
     // Matrícula: primero hace falta el precio de la matrícula.

@@ -42,6 +42,7 @@ PagosTono tonoEstadoPago(PaymentStatus estado) => switch (estado) {
   PaymentStatus.pending => PagosTono.ambar,
   PaymentStatus.rejected => PagosTono.rojo,
   PaymentStatus.failed => PagosTono.naranja,
+  PaymentStatus.voided => PagosTono.rojo,
 };
 
 PagosTono tonoTipoPago(PaymentType tipo) => switch (tipo) {
@@ -458,18 +459,24 @@ class PagosActionCard extends StatelessWidget {
     PagosAccion.matricularse => 'Matrícula',
     PagosAccion.pagarMensualidad => 'Renueva tu mensualidad',
     PagosAccion.vigente => 'Mensualidad',
+    PagosAccion.enRevision => 'Pago en revisión',
   };
 
   String? get _detalle => switch (accion) {
     PagosAccion.matricularse =>
-      'Elige tu plan y envía tu comprobante para activar tu membresía.',
+      'Elige tu plan y paga por transferencia o en efectivo para activar '
+          'tu membresía.',
     PagosAccion.pagarMensualidad => null,
-    PagosAccion.vigente => 'Podrás renovar cuando tu membresía venza.',
+    PagosAccion.vigente => 'Podrás renovar cuando falten 7 días para vencer.',
+    PagosAccion.enRevision =>
+      'Te avisaremos apenas lo confirmen. No necesitas enviarlo de nuevo.',
   };
 
   @override
   Widget build(BuildContext context) {
-    final habilitada = accion != PagosAccion.vigente;
+    final habilitada =
+        accion == PagosAccion.matricularse ||
+        accion == PagosAccion.pagarMensualidad;
     final conWebpay = webpayHabilitado && habilitada;
 
     return _Panel(
@@ -562,11 +569,13 @@ class PagosActionCard extends StatelessWidget {
                 PagosAccion.matricularse => 'Matricularse',
                 PagosAccion.pagarMensualidad => 'Pagar mensualidad',
                 PagosAccion.vigente => 'Membresía vigente',
+                PagosAccion.enRevision => 'Esperando confirmación',
               },
               icon: switch (accion) {
                 PagosAccion.matricularse => Icons.how_to_reg_rounded,
                 PagosAccion.pagarMensualidad => Icons.payments_rounded,
                 PagosAccion.vigente => Icons.lock_rounded,
+                PagosAccion.enRevision => Icons.hourglass_top_rounded,
               },
               height: 54,
               fontSize: 19,
@@ -585,14 +594,7 @@ class PagosActionCard extends StatelessWidget {
 class PagosPaymentTile extends StatelessWidget {
   final Payment pago;
 
-  /// Solo se usa en pagos con problemas.
-  final VoidCallback? onEliminarFallido;
-
-  const PagosPaymentTile({
-    super.key,
-    required this.pago,
-    this.onEliminarFallido,
-  });
+  const PagosPaymentTile({super.key, required this.pago});
 
   @override
   Widget build(BuildContext context) {
@@ -634,7 +636,10 @@ class PagosPaymentTile extends StatelessWidget {
           Row(
             children: [
               Text(
-                formatFechaCorta(pago.paymentDate),
+                [
+                  formatFechaCorta(pago.paymentDate),
+                  if (pago.method != null) pago.method!.etiqueta,
+                ].join(' · '),
                 style: TextStyle(fontSize: 12.5, color: DashColors.muted),
               ),
               if (plan.isNotEmpty) ...[
@@ -654,7 +659,7 @@ class PagosPaymentTile extends StatelessWidget {
           if (pendiente) ...[
             const SizedBox(height: 8),
             Text(
-              textoPagoPendiente,
+              textoPagoPendiente(pago),
               style: TextStyle(
                 fontSize: 12.5,
                 color: PagosTono.ambar.texto.withValues(alpha: 0.9),
@@ -675,14 +680,6 @@ class PagosPaymentTile extends StatelessWidget {
               icono: Icons.warning_amber_rounded,
               texto: textoPagoFallido,
               tono: PagosTono.naranja,
-            ),
-            const SizedBox(height: 10),
-            DashButton(
-              label: 'Eliminar e intentar nuevamente',
-              kind: DashButtonKind.danger,
-              height: 42,
-              fontSize: 14,
-              onPressed: onEliminarFallido,
             ),
           ],
         ],
@@ -723,66 +720,12 @@ class _Nota extends StatelessWidget {
   }
 }
 
-/// Contenido de la hoja de confirmación para eliminar un pago fallido. Se
-/// abre con `showDashSheet<bool>` y devuelve true si el alumno confirma.
-class PagosConfirmarEliminar extends StatelessWidget {
-  const PagosConfirmarEliminar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          '¿Eliminar pago fallido?'.toUpperCase(),
-          style: dashDisplay(size: 28, letterSpacing: 0.9, height: 1.05),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Esto eliminará el registro del pago fallido y podrás intentar subir el comprobante nuevamente.',
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.4,
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: DashButton(
-                label: 'Cancelar',
-                kind: DashButtonKind.secondary,
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DashButton(
-                label: 'Eliminar',
-                kind: DashButtonKind.danger,
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// Historial con sus estados de carga, error y vacío. Recibe el snapshot ya
 /// resuelto para poder probarse sin Firebase.
 class PagosHistorial extends StatelessWidget {
   final AsyncSnapshot<List<Payment>> snapshot;
-  final ValueChanged<Payment> onEliminarFallido;
 
-  const PagosHistorial({
-    super.key,
-    required this.snapshot,
-    required this.onEliminarFallido,
-  });
+  const PagosHistorial({super.key, required this.snapshot});
 
   @override
   Widget build(BuildContext context) {
@@ -833,12 +776,7 @@ class PagosHistorial extends StatelessWidget {
       children: [
         for (var i = 0; i < pagos.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          PagosPaymentTile(
-            pago: pagos[i],
-            onEliminarFallido: pagos[i].id == null
-                ? null
-                : () => onEliminarFallido(pagos[i]),
-          ),
+          PagosPaymentTile(pago: pagos[i]),
         ],
       ],
     );

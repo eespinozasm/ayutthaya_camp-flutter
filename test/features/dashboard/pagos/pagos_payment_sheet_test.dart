@@ -293,6 +293,41 @@ void main() {
       expect(find.byType(PaymentReceiptModal), findsNothing);
     });
 
+    testWidgets('en efectivo: sin comprobante ni fecha, y se envía', (
+      tester,
+    ) async {
+      final h = await _abrir(tester, PaymentType.monthly);
+      await _tocar(tester, 'Efectivo');
+      expect(find.text('COMPROBANTE'), findsNothing);
+      expect(find.text('FECHA DEL PAGO'), findsNothing);
+      expect(find.textContaining('paga en el gimnasio'), findsOneWidget);
+
+      await _tocar(tester, 'PAGARÉ EN EFECTIVO');
+      expect(find.text('Por favor selecciona un plan'), findsOneWidget);
+
+      await _tocar(tester, 'PLAN 12 CLASES');
+      await _tocar(tester, 'PAGARÉ EN EFECTIVO');
+      final pago = h.enviados.single;
+      expect(pago.metodo, PaymentMethod.cash);
+      expect(pago.planId, 'doce');
+      expect(pago.bytes, isNull);
+      expect(find.byType(PaymentReceiptModal), findsNothing);
+    });
+
+    testWidgets('volver a transferencia conserva el comprobante', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.selector.galeriaResultado = ResultadoSeleccion.elegido(
+        ComprobanteElegido(bytes: _png, nombre: 'a.png'),
+      );
+      await _abrir(tester, PaymentType.monthly, harness: h);
+      await _tocar(tester, 'GALERÍA');
+      await _tocar(tester, 'Efectivo');
+      await _tocar(tester, 'Transferencia');
+      expect(find.byType(PagosComprobantePreview), findsOneWidget);
+    });
+
     testWidgets('eliminar archivo vuelve a mostrar los tres orígenes', (
       tester,
     ) async {

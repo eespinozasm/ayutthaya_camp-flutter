@@ -481,7 +481,15 @@ class AdminHistorialContent extends StatelessWidget {
   final List<Booking> bookings;
   final DateTime? now;
 
-  const AdminHistorialContent({super.key, required this.bookings, this.now});
+  /// Va antes del historial (la membresía, para los dueños).
+  final Widget? encabezado;
+
+  const AdminHistorialContent({
+    super.key,
+    required this.bookings,
+    this.now,
+    this.encabezado,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -492,6 +500,7 @@ class AdminHistorialContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
       children: [
+        if (encabezado != null) ...[encabezado!, const SizedBox(height: 12)],
         AdminHistorialRankCard(resumen: resumen),
         if (ordenadas.isEmpty)
           const AdminHistorialMessage(

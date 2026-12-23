@@ -33,7 +33,7 @@ class Plan {
   Map<String, dynamic> toMap() {
     return {
       'name': name,
-      'priceCLP': price,
+      'price': price,
       'durationDays': durationDays,
       'description': description,
       'classesPerMonth': classesPerMonth,
@@ -51,13 +51,13 @@ class Plan {
     return Plan(
       id: doc.id,
       name: data['name'] ?? '',
-      price: (data['priceCLP'] ?? 0).toDouble(),
+      price: (data['price'] ?? 0).toDouble(),
       durationDays: data['durationDays'] ?? 30,
       description: data['description'] ?? '',
       classesPerMonth: data['classesPerMonth'],
       active: data['active'] ?? true,
       displayOrder: data['displayOrder'] ?? 0,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime(2025),
       updatedAt: data['updatedAt'] != null
           ? (data['updatedAt'] as Timestamp).toDate()
           : null,

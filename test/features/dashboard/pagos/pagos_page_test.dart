@@ -45,16 +45,19 @@ class _FakeAuth extends Fake implements AuthViewModel {
 
   @override
   DateTime? get expirationDate => vence;
+
+  int recargas = 0;
+
+  @override
+  Future<void> refreshMembershipStatus() async => recargas++;
 }
 
 class _FakePaymentVM extends Fake implements PaymentViewModel {
   final Stream<List<Payment>> Function() pagos;
   bool crearOk = true;
-  bool eliminarOk = true;
   String? _error;
 
   final List<Map<String, Object?>> creados = [];
-  final List<String> eliminados = [];
   int suscripciones = 0;
 
   _FakePaymentVM({Stream<List<Payment>> Function()? pagos})
@@ -72,12 +75,9 @@ class _FakePaymentVM extends Fake implements PaymentViewModel {
   @override
   Future<bool> createPayment({
     required String userId,
-    required String userName,
-    required String userEmail,
     required PaymentType type,
-    required double amount,
-    required String plan,
-    String? enrollmentPlan,
+    required PaymentMethod method,
+    required String planId,
     required DateTime paymentDate,
     File? receiptFile,
     Uint8List? receiptBytes,
@@ -85,24 +85,14 @@ class _FakePaymentVM extends Fake implements PaymentViewModel {
   }) async {
     creados.add({
       'userId': userId,
-      'userName': userName,
-      'userEmail': userEmail,
       'type': type,
-      'amount': amount,
-      'plan': plan,
-      'enrollmentPlan': enrollmentPlan,
+      'method': method,
+      'planId': planId,
       'receiptBytes': receiptBytes,
       'receiptFileName': receiptFileName,
     });
     if (!crearOk) _error = 'Exception: Error al crear pago: Exception: boom';
     return crearOk;
-  }
-
-  @override
-  Future<bool> deleteFailedPayment(String paymentId) async {
-    eliminados.add(paymentId);
-    if (!eliminarOk) _error = 'Exception: Error al eliminar pago: sin permisos';
-    return eliminarOk;
   }
 }
 
@@ -270,15 +260,13 @@ void main() {
       },
     );
 
-    testWidgets('vence en 5 días: aviso y sigue sin poder pagar', (
-      tester,
-    ) async {
+    testWidgets('vence en 5 días: aviso y ya puede renovar', (tester) async {
       await _montar(
         tester,
         auth: _FakeAuth(usuario: _FakeUser(), estado: 'active', vence: _en(5)),
       );
       expect(find.text('Tu membresía vence en 5 días'), findsOneWidget);
-      expect(find.text('MEMBRESÍA VIGENTE'), findsOneWidget);
+      expect(find.text('PAGAR MENSUALIDAD'), findsOneWidget);
     });
 
     testWidgets('vencida: Pagar mensualidad con el monto del último pago', (
@@ -307,6 +295,50 @@ void main() {
         find.byType(PaymentReceiptModal),
       );
       expect(modal.tipo, PaymentType.monthly);
+    });
+
+    testWidgets('con un pago en revisión no puede enviar otro', (tester) async {
+      await _montar(
+        tester,
+        auth: _FakeAuth(usuario: _FakeUser(), estado: 'pending'),
+        pagos: _FakePaymentVM(
+          pagos: () => Stream.value([_pago(status: PaymentStatus.pending)]),
+        ),
+      );
+      expect(find.text('ESPERANDO CONFIRMACIÓN'), findsOneWidget);
+      await tester.tap(find.text('ESPERANDO CONFIRMACIÓN'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaymentReceiptModal), findsNothing);
+    });
+
+    testWidgets('activa pero con la fecha pasada se muestra vencida', (
+      tester,
+    ) async {
+      await _montar(
+        tester,
+        auth: _FakeAuth(usuario: _FakeUser(), estado: 'active', vence: _en(-3)),
+      );
+      expect(find.text('VENCIDA'), findsOneWidget);
+      expect(find.text('PAGAR MENSUALIDAD'), findsOneWidget);
+    });
+
+    testWidgets('al aprobarse el pago se actualiza la membresía', (
+      tester,
+    ) async {
+      final c = StreamController<List<Payment>>();
+      addTearDown(c.close);
+      final auth = _FakeAuth(usuario: _FakeUser(), estado: 'pending');
+      await _montar(
+        tester,
+        auth: auth,
+        pagos: _FakePaymentVM(pagos: () => c.stream),
+      );
+      c.add([_pago(status: PaymentStatus.pending)]);
+      await tester.pump();
+      expect(auth.recargas, 0);
+      c.add([_pago(status: PaymentStatus.approved)]);
+      await tester.pump();
+      expect(auth.recargas, 1);
     });
 
     testWidgets(
@@ -418,76 +450,6 @@ void main() {
     );
   });
 
-  group('eliminar pago fallido', () {
-    Future<_FakePaymentVM> conFallido(WidgetTester tester) async {
-      final pagos = _FakePaymentVM(
-        pagos: () =>
-            Stream.value([_pago(id: 'malo', status: PaymentStatus.failed)]),
-      );
-      await _montar(
-        tester,
-        auth: _FakeAuth(usuario: _FakeUser(), estado: 'active', vence: _en(18)),
-        pagos: pagos,
-      );
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      return pagos;
-    }
-
-    testWidgets('confirmar en la hoja elimina y avisa', (tester) async {
-      final pagos = await conFallido(tester);
-
-      await tester.tap(find.text('ELIMINAR E INTENTAR NUEVAMENTE'));
-      await tester.pumpAndSettle();
-      expect(find.text('¿ELIMINAR PAGO FALLIDO?'), findsOneWidget);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(pagos.eliminados, isEmpty);
-
-      await tester.tap(find.text('ELIMINAR'));
-      await tester.pumpAndSettle();
-
-      expect(pagos.eliminados, ['malo']);
-      expect(
-        find.text(
-          'Pago eliminado. Puedes intentar subir el comprobante nuevamente.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('cancelar no elimina nada', (tester) async {
-      final pagos = await conFallido(tester);
-
-      await tester.tap(find.text('ELIMINAR E INTENTAR NUEVAMENTE'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('CANCELAR'));
-      await tester.pumpAndSettle();
-
-      expect(pagos.eliminados, isEmpty);
-      expect(find.textContaining('Pago eliminado'), findsNothing);
-    });
-
-    testWidgets('si falla muestra el error sin prefijos técnicos', (
-      tester,
-    ) async {
-      final pagos = await conFallido(tester);
-      pagos.eliminarOk = false;
-
-      await tester.tap(find.text('ELIMINAR E INTENTAR NUEVAMENTE'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ELIMINAR'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('Error al eliminar: Error al eliminar pago: sin permisos'),
-        findsOneWidget,
-      );
-    });
-  });
-
   group('enviar comprobante de punta a punta', () {
     // La hoja entrega el comprobante desde un selector real; aquí se
     // reemplaza el envío para comprobar lo que la pantalla le pasa al
@@ -553,12 +515,9 @@ void main() {
       expect(pagos.creados, hasLength(1));
       final c = pagos.creados.single;
       expect(c['userId'], 'u1');
-      expect(c['userName'], 'Ana Alumna');
-      expect(c['userEmail'], 'ana@test.cl');
       expect(c['type'], PaymentType.enrollment);
-      expect(c['amount'], 70000);
-      expect(c['plan'], 'Matrícula');
-      expect(c['enrollmentPlan'], 'Plan Ilimitado');
+      expect(c['method'], PaymentMethod.transfer);
+      expect(c['planId'], 'ilimitado');
       expect(c['receiptFileName'], 'm.png');
       expect(
         find.text(
@@ -566,6 +525,30 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('en efectivo no pide comprobante', (tester) async {
+      final pagos = _FakePaymentVM();
+      await abrirHoja(tester, pagos);
+      final modal = tester.widget<PaymentReceiptModal>(
+        find.byType(PaymentReceiptModal),
+      );
+      await modal.onSubmit(
+        PagoParaEnviar(
+          metodo: PaymentMethod.cash,
+          monto: 70000,
+          fecha: DateTime(2026, 12, 21),
+          archivo: null,
+          bytes: null,
+          nombreArchivo: null,
+          planId: 'ilimitado',
+          nombrePlan: 'Matrícula',
+          planMatricula: 'Plan Ilimitado',
+        ),
+      );
+      await tester.pump();
+      expect(pagos.creados.single['method'], PaymentMethod.cash);
+      expect(find.textContaining('Paga en el gimnasio'), findsOneWidget);
     });
 
     testWidgets('envío fallido: error limpio sin Exception anidados', (

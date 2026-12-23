@@ -19,13 +19,13 @@ String limpiarMensajeError(Object? error) {
 // Membresía
 // ---------------------------------------------------------------------------
 
-/// Estados de membresía que distingue la pantalla. Cualquier valor distinto
-/// de `active`/`expired` (pending, frozen...) se presenta como pendiente.
+/// Estados de membresía que distingue la pantalla. Los que no son activa ni
+/// vencida (pending, frozen...) se presentan como pendiente.
 enum PagosEstadoMembresia { activa, vencida, pendiente }
 
 PagosEstadoMembresia estadoMembresia(String status) => switch (status) {
   'active' => PagosEstadoMembresia.activa,
-  'expired' => PagosEstadoMembresia.vencida,
+  'expired' || 'inactive' => PagosEstadoMembresia.vencida,
   _ => PagosEstadoMembresia.pendiente,
 };
 
@@ -71,17 +71,24 @@ double progresoAnillo(int diasRestantes) {
 // Acción principal
 // ---------------------------------------------------------------------------
 
-enum PagosAccion { matricularse, pagarMensualidad, vigente }
+enum PagosAccion { matricularse, pagarMensualidad, vigente, enRevision }
 
-/// Misma regla de habilitación de siempre:
+/// - con un pago por confirmar: esperar;
 /// - sin matrícula (`none`): matricularse;
-/// - matriculado: pagar solo si está vencida o ya no quedan días (con
-///   `pending` y sin fecha de vencimiento los días valen 0, así que "Pagar
-///   mensualidad" queda habilitado);
+/// - vencida, sin fecha o con 7 días o menos: pagar (los días que quedan se
+///   suman al nuevo período);
 /// - en otro caso, membresía vigente (botón deshabilitado).
-PagosAccion accionDePago({required String status, required int dias}) {
+PagosAccion accionDePago({
+  required String status,
+  required int dias,
+  bool pagoPorConfirmar = false,
+}) {
+  if (pagoPorConfirmar) return PagosAccion.enRevision;
   if (!estaMatriculado(status)) return PagosAccion.matricularse;
-  if (status == 'expired' || dias <= 0) return PagosAccion.pagarMensualidad;
+  final vencida = estadoMembresia(status) == PagosEstadoMembresia.vencida;
+  if (vencida || dias <= 0 || vencimientoCercano(dias)) {
+    return PagosAccion.pagarMensualidad;
+  }
   return PagosAccion.vigente;
 }
 
@@ -89,7 +96,7 @@ PagosAccion accionDePago({required String status, required int dias}) {
 PaymentType? tipoDeAccion(PagosAccion accion) => switch (accion) {
   PagosAccion.matricularse => PaymentType.enrollment,
   PagosAccion.pagarMensualidad => PaymentType.monthly,
-  PagosAccion.vigente => null,
+  PagosAccion.vigente || PagosAccion.enRevision => null,
 };
 
 /// Monto de referencia para la tarjeta de acción: el último pago mensual
@@ -157,22 +164,24 @@ String etiquetaEstadoPago(PaymentStatus estado) => switch (estado) {
   PaymentStatus.pending => 'Pendiente',
   PaymentStatus.rejected => 'Rechazado',
   PaymentStatus.failed => 'Con problemas',
+  PaymentStatus.voided => 'Anulado',
 };
 
-const textoPagoPendiente = 'Esperando la revisión del administrador.';
+String textoPagoPendiente(Payment pago) => pago.method == PaymentMethod.cash
+    ? 'Paga en el gimnasio. Se confirma cuando reciban el dinero.'
+    : 'Esperando la revisión del administrador.';
 
 const textoPagoFallido =
-    'Hubo un problema al procesar este pago. Puedes eliminarlo e intentar nuevamente.';
+    'Hubo un problema al procesar este pago. Intenta de nuevo.';
 
-/// "Motivo: ..." solo para pagos rechazados con motivo informado.
+/// "Motivo: ..." de un pago rechazado o anulado, si lo informaron.
 String? textoMotivoRechazo(Payment pago) {
-  final motivo = pago.rejectionReason?.trim();
-  if (pago.status != PaymentStatus.rejected ||
-      motivo == null ||
-      motivo.isEmpty) {
-    return null;
-  }
-  return 'Motivo: $motivo';
+  final motivo = switch (pago.status) {
+    PaymentStatus.rejected => pago.rejectionReason,
+    PaymentStatus.voided => pago.voidReason,
+    _ => null,
+  }?.trim();
+  return motivo == null || motivo.isEmpty ? null : 'Motivo: $motivo';
 }
 
 /// Plan al que corresponde el pago: en una matrícula, el plan elegido al

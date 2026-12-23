@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../payments/membership.dart';
 import '../../../payments/models/payment.dart';
 import '../../../payments/viewmodels/payment_viewmodel.dart';
 import '../widgets/pagos_logic.dart';
@@ -11,8 +14,8 @@ import '../widgets/pagos_payment_sheet.dart';
 import '../widgets/pagos_widgets.dart';
 
 /// Pestaña Pagos del alumno: estado de la membresía, acción de pago e
-/// historial. Hoy el pago real es subir el comprobante de una transferencia;
-/// Webpay queda detrás de `kWebpayHabilitado`.
+/// historial. Paga por transferencia (con comprobante) o en efectivo; Webpay
+/// queda detrás de `kWebpayHabilitado`.
 class PagosPage extends StatefulWidget {
   const PagosPage({super.key});
 
@@ -26,12 +29,32 @@ class _PagosPageState extends State<PagosPage> {
   Stream<List<Payment>>? _pagosStream;
   String? _pagosUid;
 
+  /// Pagos ya resueltos vistos: si cambian, la membresía también cambió.
+  int? _resueltos;
+
   Stream<List<Payment>> _streamDePagos(String uid) {
     if (_pagosStream == null || _pagosUid != uid) {
       _pagosUid = uid;
-      _pagosStream = context.read<PaymentViewModel>().getUserPayments(uid);
+      _pagosStream = context
+          .read<PaymentViewModel>()
+          .getUserPayments(uid)
+          .map(_alDiaConLaMembresia);
     }
     return _pagosStream!;
+  }
+
+  /// Aprobar, rechazar o anular un pago cambia la membresía en el servidor:
+  /// se vuelve a leer sin que el alumno tenga que cerrar la app.
+  List<Payment> _alDiaConLaMembresia(List<Payment> pagos) {
+    final resueltos = Object.hashAll([
+      for (final p in pagos)
+        if (p.status != PaymentStatus.pending) '${p.id}${p.status.name}',
+    ]);
+    if (_resueltos != null && _resueltos != resueltos && mounted) {
+      unawaited(context.read<AuthViewModel>().refreshMembershipStatus());
+    }
+    _resueltos = resueltos;
+    return pagos;
   }
 
   Future<void> _abrirHojaPago(PaymentType tipo) {
@@ -53,7 +76,8 @@ class _PagosPageState extends State<PagosPage> {
   }
 
   Future<void> _enviarPago(PaymentType tipo, PagoParaEnviar pago) async {
-    if (pago.archivo == null && pago.bytes == null) {
+    final porTransferencia = pago.metodo == PaymentMethod.transfer;
+    if (porTransferencia && pago.archivo == null && pago.bytes == null) {
       mostrarSnackPagos(context, 'Por favor selecciona un comprobante');
       return;
     }
@@ -69,12 +93,9 @@ class _PagosPageState extends State<PagosPage> {
 
     final exito = await paymentVM.createPayment(
       userId: user.uid,
-      userName: user.displayName ?? user.email ?? 'Usuario',
-      userEmail: user.email ?? '',
       type: tipo,
-      amount: pago.monto,
-      plan: pago.nombrePlan,
-      enrollmentPlan: pago.planMatricula,
+      method: pago.metodo,
+      planId: pago.planId,
       paymentDate: pago.fecha,
       receiptFile: pago.archivo,
       receiptBytes: pago.bytes,
@@ -86,7 +107,9 @@ class _PagosPageState extends State<PagosPage> {
     if (exito) {
       mostrarSnackPagos(
         context,
-        'Comprobante de ${etiquetaTipoPago(tipo)} enviado exitosamente. Espera la aprobación del administrador.',
+        porTransferencia
+            ? 'Comprobante de ${etiquetaTipoPago(tipo)} enviado exitosamente. Espera la aprobación del administrador.'
+            : 'Listo. Paga en el gimnasio y te avisaremos cuando quede confirmado.',
         tipo: PagosSnackTipo.exito,
       );
     } else {
@@ -95,37 +118,6 @@ class _PagosPageState extends State<PagosPage> {
       mostrarSnackPagos(
         context,
         'Error: ${detalle.isEmpty ? 'No se pudo enviar el pago' : detalle}',
-      );
-    }
-  }
-
-  Future<void> _eliminarPagoFallido(Payment pago) async {
-    final id = pago.id;
-    if (id == null) return;
-    final paymentVM = context.read<PaymentViewModel>();
-
-    // Confirmar eliminación
-    final confirmar = await showDashSheet<bool>(
-      context,
-      builder: (_) => const PagosConfirmarEliminar(),
-    );
-    if (confirmar != true || !mounted) return;
-
-    final exito = await paymentVM.deleteFailedPayment(id);
-    if (!mounted) return;
-
-    if (exito) {
-      mostrarSnackPagos(
-        context,
-        'Pago eliminado. Puedes intentar subir el comprobante nuevamente.',
-        tipo: PagosSnackTipo.exito,
-      );
-    } else {
-      debugPrint('Error al eliminar el pago: ${paymentVM.error}');
-      final detalle = limpiarMensajeError(paymentVM.error);
-      mostrarSnackPagos(
-        context,
-        'Error al eliminar: ${detalle.isEmpty ? 'No se pudo eliminar el pago' : detalle}',
       );
     }
   }
@@ -159,7 +151,7 @@ class _PagosPageState extends State<PagosPage> {
                     )
                   : _contenido(
                       uid: user.uid,
-                      status: authVM.membershipStatus,
+                      estado: authVM.membershipStatus,
                       vence: authVM.expirationDate,
                     ),
             ),
@@ -171,13 +163,13 @@ class _PagosPageState extends State<PagosPage> {
 
   Widget _contenido({
     required String uid,
-    required String status,
+    required String estado,
     required DateTime? vence,
   }) {
-    final dias = diasParaVencer(vence, ahora: DateTime.now());
-    final accion = accionDePago(status: status, dias: dias);
-    final tipo = tipoDeAccion(accion);
-
+    // Puede seguir marcada como activa aunque la fecha ya haya pasado.
+    final ahora = DateTime.now();
+    final status = membresiaVencida(estado, vence, ahora) ? 'expired' : estado;
+    final dias = diasParaVencer(vence, ahora: ahora);
     return StreamBuilder<List<Payment>>(
       stream: _streamDePagos(uid),
       builder: (context, snapshot) {
@@ -185,6 +177,14 @@ class _PagosPageState extends State<PagosPage> {
           debugPrint('ERROR COMPLETO: ${snapshot.error}');
           debugPrint('STACK TRACE: ${snapshot.stackTrace}');
         }
+        final accion = accionDePago(
+          status: status,
+          dias: dias,
+          pagoPorConfirmar: (snapshot.data ?? const []).any(
+            (p) => p.status == PaymentStatus.pending,
+          ),
+        );
+        final tipo = tipoDeAccion(accion);
 
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(18, 16, 18, dashNavClearance(context)),
@@ -210,10 +210,7 @@ class _PagosPageState extends State<PagosPage> {
                     'Historial',
                     padding: EdgeInsets.fromLTRB(2, 20, 2, 10),
                   ),
-                  PagosHistorial(
-                    snapshot: snapshot,
-                    onEliminarFallido: _eliminarPagoFallido,
-                  ),
+                  PagosHistorial(snapshot: snapshot),
                 ],
               ),
             ),

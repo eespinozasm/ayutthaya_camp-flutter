@@ -25,7 +25,7 @@ enum AdminPagosTab {
   /// Explicación bajo el título del estado vacío.
   String get mensajeVacio => switch (this) {
     AdminPagosTab.pendientes =>
-      'Cuando un alumno envíe un comprobante aparecerá aquí.',
+      'Cuando un alumno informe un pago aparecerá aquí.',
     AdminPagosTab.aprobados => 'Aún no se ha aprobado ningún pago.',
     AdminPagosTab.rechazados => 'Aún no se ha rechazado ningún pago.',
   };
@@ -60,25 +60,56 @@ String fechaCortaPago(DateTime fecha) =>
 String fechaCompletaPago(DateTime fecha) =>
     DateFormat('dd MMM yyyy', 'es_ES').format(fecha);
 
+/// "21 dic · Efectivo". Los pagos antiguos no guardaban el medio.
+String fechaYMedio(Payment pago) => [
+  fechaCortaPago(pago.paymentDate),
+  if (pago.method != null) pago.method!.etiqueta,
+].join(' · ');
+
+/// Plan que activa el pago: en una matrícula es el que eligió con ella.
+String planQueActiva(Payment pago) => planDePago(
+  pago.type == PaymentType.enrollment
+      ? pago.enrollmentPlan ?? pago.plan
+      : pago.plan,
+);
+
 /// Texto de la fila de aprobado/rechazado, o `null` si no corresponde.
 /// Aprobados sin fecha de revisión no muestran la fila; rechazados sin fecha
 /// muestran "-".
 String? lineaRevision(Payment pago, AdminPagosTab tab) {
+  String conNombre(String texto, String? nombre) =>
+      nombre == null ? texto : '$texto · $nombre';
+
+  if (pago.status == PaymentStatus.voided) {
+    final fecha = pago.voidedAt;
+    return conNombre(
+      'Anulado: ${fecha == null ? '-' : fechaCompletaPago(fecha)}',
+      pago.voidedByName,
+    );
+  }
   switch (tab) {
     case AdminPagosTab.pendientes:
       return null;
     case AdminPagosTab.aprobados:
       final fecha = pago.reviewedAt;
-      return fecha == null ? null : 'Aprobado: ${fechaCompletaPago(fecha)}';
+      return fecha == null
+          ? null
+          : conNombre(
+              'Aprobado: ${fechaCompletaPago(fecha)}',
+              pago.reviewedByName,
+            );
     case AdminPagosTab.rechazados:
       final fecha = pago.reviewedAt;
-      return 'Rechazado: ${fecha == null ? '-' : fechaCompletaPago(fecha)}';
+      return conNombre(
+        'Rechazado: ${fecha == null ? '-' : fechaCompletaPago(fecha)}',
+        pago.reviewedByName,
+      );
   }
 }
 
-/// Motivo de rechazo listo para mostrar, o `null` si no hay.
+/// Motivo de rechazo o de anulación listo para mostrar, o `null` si no hay.
 String? motivoDeRechazo(Payment pago) {
-  final motivo = pago.rejectionReason?.trim();
+  final motivo = (pago.voidReason ?? pago.rejectionReason)?.trim();
   if (motivo == null || motivo.isEmpty) return null;
   return 'Motivo: $motivo';
 }

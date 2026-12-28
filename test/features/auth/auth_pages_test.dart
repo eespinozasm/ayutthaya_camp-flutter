@@ -491,6 +491,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('pide el sexo entre el email y la contraseña', (tester) async {
+      await abrir(tester, await _conEscuelas());
+
+      expect(find.text('SEXO'), findsOneWidget);
+      expect(find.text('MUJER'), findsOneWidget);
+      expect(find.text('HOMBRE'), findsOneWidget);
+      expect(
+        find.text(
+          'Define qué clases puedes agendar. '
+          'Las clases de Muay Ying son solo para mujeres.',
+        ),
+        findsOneWidget,
+      );
+      final ySexo = tester.getTopLeft(find.text('SEXO')).dy;
+      expect(
+        ySexo,
+        greaterThan(tester.getTopLeft(_campo('Confirmar email')).dy),
+      );
+      expect(ySexo, lessThan(tester.getTopLeft(_campo('Contraseña')).dy));
+    });
+
+    testWidgets('sin sexo no deja crear la cuenta', (tester) async {
+      await abrir(tester, await _conEscuelas(), alto: 1400);
+
+      await tester.tap(find.text('CREAR CUENTA'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Elige una opción'), findsOneWidget);
+
+      await tester.tap(find.text('MUJER'));
+      await tester.pumpAndSettle();
+      expect(find.text('Elige una opción'), findsNothing);
+    });
+
     for (final ancho in [375.0, 320.0]) {
       testWidgets('lista de escuelas: sin desbordes ni recortes en $ancho pt', (
         tester,

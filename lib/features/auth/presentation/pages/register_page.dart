@@ -14,6 +14,8 @@ import '../widgets/auth_password_requirements.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_school_selector.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/sexo_selector.dart';
+import '../../../schedules/models/publico_clase.dart';
 
 // El modelo School vive junto al selector de escuela; se reexporta para no
 // cambiar quién lo importaba desde aquí.
@@ -42,6 +44,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _repeatEmailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _repeatPassCtrl = TextEditingController();
+  SexoAlumno? _sexo;
 
   // Keys por campo, en orden de aparición: permiten hacer scroll
   // al primer campo inválido al presionar CREAR CUENTA. Cada key envuelve a
@@ -50,6 +53,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _apellidoKey = GlobalKey();
   final _emailKey = GlobalKey();
   final _repeatEmailKey = GlobalKey();
+  final _sexoKey = GlobalKey();
   final _passKey = GlobalKey();
   final _repeatPassKey = GlobalKey();
 
@@ -58,6 +62,7 @@ class _RegisterPageState extends State<RegisterPage> {
     _apellidoKey,
     _emailKey,
     _repeatEmailKey,
+    _sexoKey,
     _passKey,
     _repeatPassKey,
   ];
@@ -227,6 +232,7 @@ class _RegisterPageState extends State<RegisterPage> {
           'searchKey': email.toLowerCase(),
           'name': '$nombre $apellido',
           'role': 'student',
+          'sex': _sexo!.key,
           // Fase de acceso libre: los alumnos nacen activos (sin pagos).
           // En Fase 2 vuelven a 'none' hasta matricularse.
           'membershipStatus': AppFlags.freeAccessPhase ? 'active' : 'none',
@@ -448,6 +454,20 @@ class _RegisterPageState extends State<RegisterPage> {
             keyboardType: TextInputType.emailAddress,
             validator: (v) => Validators.validateEmailMatch(v, _emailCtrl.text),
             textInputAction: TextInputAction.next,
+          ),
+          gap,
+
+          // Sexo (obligatorio): define qué clases puede agendar
+          KeyedSubtree(
+            key: _sexoKey,
+            child: SexoSelector(
+              value: _sexo,
+              enabled: !isFormBusy,
+              ayuda:
+                  'Define qué clases puedes agendar. '
+                  'Las clases de Muay Ying son solo para mujeres.',
+              onChanged: (v) => setState(() => _sexo = v),
+            ),
           ),
           gap,
 

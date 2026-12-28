@@ -24,9 +24,12 @@ class SexoSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Valida con el valor del propio FormField (actualizado en didChange),
+    // no con [value]: dentro de un Form con autovalidación, la revalidación
+    // corre antes de que este widget reciba el valor nuevo del padre.
     return FormField<SexoAlumno>(
       initialValue: value,
-      validator: (_) => value == null ? 'Elige una opción' : null,
+      validator: (v) => v == null ? 'Elige una opción' : null,
       builder: (state) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

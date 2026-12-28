@@ -46,9 +46,12 @@ class NotificationService {
 
         // iOS: sin esto los push NO se muestran con la app en primer plano
         // (llegan a onMessage pero no hay banner ni sonido).
+        // badge: false a propósito: con la app abierta el badge del ícono
+        // solo se limpia al volver a primer plano (AppDelegate), así que un
+        // push recibido en primer plano dejaría el "1" pegado al salir.
         await _messaging.setForegroundNotificationPresentationOptions(
           alert: true,
-          badge: true,
+          badge: false,
           sound: true,
         );
 

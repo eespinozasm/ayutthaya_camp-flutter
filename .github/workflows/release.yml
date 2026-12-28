@@ -220,10 +220,11 @@ jobs:
     # Los runners macOS de GitHub andan lentos con caches fríos; 45 min
     # no alcanzaba y el job moría compilando.
     timeout-minutes: 70
-    # Mismo grupo que Build iOS del CI: se turnan el runner macOS en vez
-    # de competir (GitHub cancelaba al que quedaba esperando runner).
+    # Grupo propio: dos releases a la vez se pisarían el número de build
+    # de TestFlight. Ya no comparte cola con el Build iOS del CI, que
+    # hacía esperar al release hasta 20 min por un PR cualquiera.
     concurrency:
-      group: macos-build
+      group: release-ios
       cancel-in-progress: false
 
     steps:
@@ -257,6 +258,20 @@ jobs:
         run: |
           gem install fastlane
           fastlane --version
+
+      # pod install tardaba ~4,5 min bajando los Pods de Firebase en frío
+      # (run 52311226120). Podfile.lock está versionado: con la caché por
+      # hash del lock, pod install queda en segundos mientras no cambien
+      # las dependencias nativas.
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('ios/Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
 
       - name: Setup App Store Connect API Key
         run: |

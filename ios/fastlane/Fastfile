@@ -11,7 +11,7 @@
 #    first build => 1, then always latest+1. pubspec.yaml is kept in sync.
 #  - `ensure_git_status_clean` is intentionally NOT enforced: this is an
 #    active working repo; only pubspec.yaml is committed by the release lane.
-#  - `flutter build ios` runs before `build_app` so Generated.xcconfig is
+#  - `flutter build ios --config-only` runs before `build_app` so Generated.xcconfig is
 #    populated with the build number before xcodebuild archives.
 #  - Code signing uses a DEDICATED keychain (not the macOS login keychain),
 #    so the build never prompts for the login keychain password.
@@ -175,8 +175,13 @@ platform :ios do
     set_pubspec_build(v[:name], build)
     UI.success("Building #{v[:name]} (#{build}) — latest on TestFlight was #{latest}")
 
-    # 3. Flutter build — compiles Dart and writes the version into
-    #    ios/Flutter/Generated.xcconfig so xcodebuild picks it up.
+    # 3. Flutter config-only — writes the version (and the APP_ENV
+    #    dart-define) into ios/Flutter/Generated.xcconfig and runs
+    #    `pod install`, WITHOUT compiling. The app is compiled exactly once,
+    #    in build_app (step 5): Xcode's "Run Script" phase builds the Dart
+    #    AOT snapshot from that xcconfig. Compiling here too (the old
+    #    `flutter build ios --release --no-codesign`) doubled the release
+    #    time: ~16 min extra per run (run 52311226120).
     #    Homebrew's fastlane wrapper sets GEM_HOME/GEM_PATH to fastlane's gem
     #    dirs. The Homebrew `pod` wrapper overrides GEM_HOME but NOT GEM_PATH,
     #    so the inherited fastlane GEM_PATH makes Ruby unable to locate the
@@ -192,10 +197,15 @@ platform :ios do
       begin
         sh("flutter pub get")
         env_define = app_env == "qa" ? " --dart-define=APP_ENV=qa" : ""
-        sh("flutter build ios --release --no-codesign --build-number=#{build} --build-name=#{v[:name]}#{env_define}")
+        sh("flutter build ios --config-only --release --build-number=#{build} --build-name=#{v[:name]}#{env_define}")
       ensure
         saved_env.each { |k, v| ENV[k] = v if v }
       end
+    end
+    # --config-only must leave the Pods installed for build_app; fail here
+    # with a clear message instead of deep inside xcodebuild.
+    unless File.exist?(File.join(FLUTTER_ROOT_DIR, "ios", "Pods", "Manifest.lock"))
+      UI.user_error!("flutter build ios --config-only no dejó ios/Pods instalado")
     end
 
     # 4. Patch the Runner target's pbxproj in-place so xcodebuild archive

@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../schedules/viewmodels/class_schedule_viewmodel.dart';
 import '../../../schedules/models/class_schedule.dart';
+import '../../../schedules/models/publico_clase.dart';
 import '../../../schedules/services/schedule_override_service.dart';
 import '../../../bookings/viewmodels/booking_viewmodel.dart';
 import '../../../bookings/models/booking.dart';
@@ -573,6 +574,7 @@ class _AgendarPageState extends State<AgendarPage> {
                 }
 
                 final schedule = item as ClassSchedule;
+                final perfil = context.read<AuthViewModel>().perfilAgendable;
 
                 // Usar un widget con estado para evitar flickering
                 return ClassScheduleCard(
@@ -584,6 +586,7 @@ class _AgendarPageState extends State<AgendarPage> {
                   isSuspended: suspendedIds.contains(schedule.id),
                   duracionMin: duracionClaseMin(schedule.time, horariosDelDia),
                   refreshToken: _bookingRefresh,
+                  motivoBloqueo: motivoBloqueo(perfil, schedule.publico),
                 );
               },
             ),
@@ -629,6 +632,9 @@ class ClassScheduleCard extends StatefulWidget {
   /// Cambia tras una reserva exitosa para recargar cupos y estado.
   final int refreshToken;
 
+  /// Motivo por el que este alumno no puede agendarla, o null si puede.
+  final String? motivoBloqueo;
+
   const ClassScheduleCard({
     super.key,
     required this.schedule,
@@ -638,6 +644,7 @@ class ClassScheduleCard extends StatefulWidget {
     this.isSuspended = false,
     this.duracionMin = 90,
     this.refreshToken = 0,
+    this.motivoBloqueo,
   });
 
   @override
@@ -732,6 +739,7 @@ class _ClassScheduleCardState extends State<ClassScheduleCard>
       pasada: hasPassed,
       llena: cupos.llena,
       agendada: alreadyBooked,
+      bloqueada: widget.motivoBloqueo != null,
     );
 
     return AgendarClassTile(
@@ -741,6 +749,7 @@ class _ClassScheduleCardState extends State<ClassScheduleCard>
       instructor: widget.schedule.instructor,
       cupos: _isLoading ? null : cupos,
       accion: accion,
+      motivoBloqueo: widget.motivoBloqueo,
       onBook: widget.onBook,
     );
   }

@@ -22,6 +22,10 @@ class AgendarClassTile extends StatelessWidget {
   /// null mientras se cargan los cupos.
   final CuposInfo? cupos;
   final AgendarAccion accion;
+
+  /// Por qué el alumno no puede agendar esta clase ("Solo para mujeres").
+  /// Solo se muestra con [AgendarAccion.bloqueada].
+  final String? motivoBloqueo;
   final VoidCallback? onBook;
 
   const AgendarClassTile({
@@ -32,6 +36,7 @@ class AgendarClassTile extends StatelessWidget {
     required this.instructor,
     required this.cupos,
     required this.accion,
+    this.motivoBloqueo,
     this.onBook,
   });
 
@@ -49,7 +54,8 @@ class AgendarClassTile extends StatelessWidget {
         final agendada = accion == AgendarAccion.agendada;
         final apagada =
             accion == AgendarAccion.finalizada ||
-            accion == AgendarAccion.suspendida;
+            accion == AgendarAccion.suspendida ||
+            accion == AgendarAccion.bloqueada;
 
         final nodo = agendada
             ? DashColors.green
@@ -118,6 +124,7 @@ class AgendarClassTile extends StatelessWidget {
                         instructor: instructor,
                         cupos: cupos,
                         accion: accion,
+                        motivoBloqueo: motivoBloqueo,
                         onBook: onBook,
                         anchoTarjeta:
                             constraints.maxWidth - tiempoAncho - rielAncho,
@@ -181,6 +188,7 @@ class _Tarjeta extends StatelessWidget {
   final String instructor;
   final CuposInfo? cupos;
   final AgendarAccion accion;
+  final String? motivoBloqueo;
   final VoidCallback? onBook;
   final double anchoTarjeta;
 
@@ -190,6 +198,7 @@ class _Tarjeta extends StatelessWidget {
     required this.instructor,
     required this.cupos,
     required this.accion,
+    required this.motivoBloqueo,
     required this.onBook,
     required this.anchoTarjeta,
   });
@@ -261,6 +270,31 @@ class _Tarjeta extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
                 _CuposFila(cupos: cupos, compact: compact),
+                if (accion == AgendarAccion.bloqueada && motivoBloqueo != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 14,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            motivoBloqueo!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

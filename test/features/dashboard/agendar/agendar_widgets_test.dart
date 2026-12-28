@@ -163,6 +163,32 @@ void main() {
       expect(find.textContaining('cupos'), findsNothing);
     });
 
+    testWidgets('bloqueada: atenuada, botón NO DISPONIBLE y el motivo', (
+      tester,
+    ) async {
+      _telefono(tester);
+      await tester.pumpWidget(
+        _app(
+          AgendarClassTile(
+            hora: '15:00',
+            duracion: '90 MIN',
+            nombre: 'Muay Ying',
+            instructor: 'Dante',
+            cupos: cuposInfo(capacidad: 20, inscritos: 3),
+            accion: AgendarAccion.bloqueada,
+            motivoBloqueo: 'Solo para mujeres',
+            onBook: () {},
+          ),
+        ),
+      );
+
+      expect(find.text('NO DISPONIBLE'), findsOneWidget);
+      expect(find.text('Solo para mujeres'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+      expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0.5);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final ancho in [320.0, 375.0, 430.0]) {
       testWidgets('sin overflow en todos los estados a $ancho pt', (
         tester,

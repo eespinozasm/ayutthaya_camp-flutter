@@ -159,7 +159,8 @@ enum AgendarAccion {
   agendada,
   llena,
   finalizada,
-  suspendida;
+  suspendida,
+  bloqueada;
 
   /// Solo se puede tocar para reservar.
   bool get habilitada => this == AgendarAccion.reservar;
@@ -171,24 +172,29 @@ enum AgendarAccion {
     AgendarAccion.llena => 'LLENA',
     AgendarAccion.finalizada => 'FINALIZADA',
     AgendarAccion.suspendida => 'SUSPENDIDA',
+    AgendarAccion.bloqueada => 'NO DISPONIBLE',
   };
 }
 
 /// Mismo orden de prioridad que el botón anterior: suspendida, finalizada,
-/// llena, ya agendada y, si nada aplica, reservar. [pasada] ya debe incluir
-/// el caso suspendida, igual que `hasPassed` en la tarjeta.
+/// llena, ya agendada, bloqueada por público y, si nada aplica, reservar.
+/// [pasada] ya debe incluir el caso suspendida, igual que `hasPassed` en la
+/// tarjeta. [bloqueada]: la clase no es para este alumno (ver
+/// `motivoBloqueo`); una reserva ya hecha por el Kru sigue viéndose agendada.
 AgendarAccion accionDeClase({
   required bool cargando,
   required bool suspendida,
   required bool pasada,
   required bool llena,
   required bool agendada,
+  bool bloqueada = false,
 }) {
   if (cargando) return AgendarAccion.cargando;
   if (suspendida) return AgendarAccion.suspendida;
   if (pasada) return AgendarAccion.finalizada;
   if (llena) return AgendarAccion.llena;
   if (agendada) return AgendarAccion.agendada;
+  if (bloqueada) return AgendarAccion.bloqueada;
   return AgendarAccion.reservar;
 }
 

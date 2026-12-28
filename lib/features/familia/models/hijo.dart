@@ -12,6 +12,7 @@ class Hijo {
   final DateTime? birthDate;
   final String membershipStatus;
   final String? planName;
+  final DateTime? expirationDate;
   final String? photoUrl;
   final Map<String, dynamic> data;
 
@@ -23,12 +24,14 @@ class Hijo {
     this.birthDate,
     this.membershipStatus = 'none',
     this.planName,
+    this.expirationDate,
     this.photoUrl,
     this.data = const {},
   });
 
   factory Hijo.fromDoc(String id, Map<String, dynamic> data) {
     final birth = data['birthDate'];
+    final vence = data['expirationDate'];
     final nombre = '${data['nombre'] ?? data['name'] ?? ''}'.trim();
     return Hijo(
       id: id,
@@ -38,6 +41,7 @@ class Hijo {
       birthDate: birth is Timestamp ? birth.toDate() : null,
       membershipStatus: '${data['membershipStatus'] ?? 'none'}',
       planName: data['planName'] as String?,
+      expirationDate: vence is Timestamp ? vence.toDate() : null,
       photoUrl: data['photoUrl'] as String?,
       data: data,
     );

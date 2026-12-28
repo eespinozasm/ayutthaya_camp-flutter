@@ -7,6 +7,8 @@ import '../../../../core/error/error_handler.dart';
 import '../../../../core/services/auth_email_service.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../perfil_inicial.dart';
+import '../../../schedules/models/publico_clase.dart';
+import '../widgets/auth_logic.dart';
 
 class AuthViewModel extends ChangeNotifier {
   final FirebaseAuth _auth;
@@ -33,6 +35,7 @@ class AuthViewModel extends ChangeNotifier {
   String _membershipStatus = 'none'; // none, pending, active, expired, frozen
   bool _mustChangePassword = false; // Cuenta creada con contraseña temporal
   DateTime? _expirationDate;
+  String? _sex; // 'female' | 'male' | null (cuenta anterior a este campo)
 
   bool get isCheckingSession => _isCheckingSession;
   bool get isLoggedIn => _user != null;
@@ -54,6 +57,13 @@ class AuthViewModel extends ChangeNotifier {
   bool get mustChangePassword => _mustChangePassword;
   String get membershipStatus => _membershipStatus;
   DateTime? get expirationDate => _expirationDate;
+  SexoAlumno? get sexo => SexoAlumno.fromKey(_sex);
+
+  /// Alumno que aún no declaró su sexo: la app lo pide antes de entrar.
+  bool get needsSexo => faltaSexo(role: _userRole, sex: _sex);
+
+  /// Lo que necesita Agendar para decidir qué clases habilita.
+  PerfilAgendable get perfilAgendable => PerfilAgendable(sexo: sexo);
 
   /// Verificar si el usuario tiene membresía activa
   bool get hasActiveMembership => _membershipStatus == 'active';
@@ -109,6 +119,7 @@ class AuthViewModel extends ChangeNotifier {
       _studentView = canSwitchView && await _loadStudentView(userId);
       _membershipStatus = data['membershipStatus'] ?? 'none';
       _mustChangePassword = data['mustChangePassword'] == true;
+      _sex = data['sex'] as String?;
 
       // Cargar fecha de expiración si existe
       if (data['expirationDate'] != null) {
@@ -123,6 +134,7 @@ class AuthViewModel extends ChangeNotifier {
       // Valores por defecto en caso de error
       _userRole = 'student';
       _membershipStatus = 'none';
+      _sex = null;
     }
   }
 
@@ -141,6 +153,19 @@ class AuthViewModel extends ChangeNotifier {
     _studentView = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_studentViewKey(uid), value);
+  }
+
+  /// Guarda el sexo declarado por el alumno (registro tardío de cuentas que
+  /// nacieron antes de este campo).
+  Future<void> guardarSexo(SexoAlumno sexo) async {
+    final uid = _user?.uid;
+    if (uid == null) throw Exception('No hay usuario autenticado');
+    await _firestore.collection('users').doc(uid).update({
+      'sex': sexo.key,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    _sex = sexo.key;
+    notifyListeners();
   }
 
   /// Actualizar estado de membresía localmente (para refrescar después de un pago)
@@ -319,6 +344,7 @@ class AuthViewModel extends ChangeNotifier {
       _user = null;
       _userRole = 'student';
       _mustChangePassword = false;
+      _sex = null;
     } catch (e) {
       _error = e.toString();
     } finally {

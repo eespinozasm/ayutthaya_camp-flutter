@@ -171,4 +171,21 @@ void main() {
       expect(block(hasUser: false), isFalse);
     });
   });
+
+  group('faltaSexo', () {
+    test('alumno sin sexo: falta', () {
+      expect(faltaSexo(role: 'student', sex: null), isTrue);
+      expect(faltaSexo(role: 'student', sex: ''), isTrue);
+      expect(faltaSexo(role: 'student', sex: 'otro'), isTrue);
+    });
+
+    test('alumno con sexo válido: no falta', () {
+      expect(faltaSexo(role: 'student', sex: 'female'), isFalse);
+      expect(faltaSexo(role: 'student', sex: 'male'), isFalse);
+    });
+
+    test('admin nunca lo necesita (no agenda)', () {
+      expect(faltaSexo(role: 'admin', sex: null), isFalse);
+    });
+  });
 }

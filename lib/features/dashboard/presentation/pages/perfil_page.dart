@@ -21,8 +21,11 @@ import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_sh
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_snack.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_widgets.dart';
 
-/// Se cierra con `true` si el alumno pide repetir el recorrido guiado.
+/// Se cierra con `true` si el alumno pide repetir el recorrido guiado, o con
+/// [resultadoAgendar] si pidió agendar a un hijo (ya activado).
 class PerfilPage extends StatefulWidget {
+  static const resultadoAgendar = 'agendar';
+
   const PerfilPage({super.key});
 
   @override

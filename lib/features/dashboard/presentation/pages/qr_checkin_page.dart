@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../bookings/services/booking_service.dart';
 import '../widgets/qr_logic.dart';
 import '../widgets/qr_widgets.dart';
@@ -103,27 +104,30 @@ class _QRCheckInPageState extends State<QRCheckInPage> {
     await _processCheckIn();
   }
 
-  /// Busca al usuario actual y registra su asistencia con el servicio.
+  /// Registra la asistencia del perfil activo (el alumno o el hijo que el
+  /// apoderado eligió) con el servicio. Lee el ViewModel recién aquí para
+  /// que la pantalla no exija Provider al abrirse (tests).
   Future<Map<String, dynamic>> _registrarCheckIn() async {
-    // Obtener información del usuario actual
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    final auth = context.read<AuthViewModel>();
+    final perfilId = auth.perfilActivoId;
+    if (perfilId == null) {
       throw Exception('Usuario no autenticado');
     }
 
-    // Obtener datos del usuario desde Firestore
-    final userDoc = await _firestore.collection('users').doc(user.uid).get();
+    // Obtener datos del perfil desde Firestore
+    final userDoc = await _firestore.collection('users').doc(perfilId).get();
     if (!userDoc.exists) {
       throw Exception('Usuario no encontrado');
     }
 
     final userData = userDoc.data()!;
-    final userName = userData['name'] ?? 'Usuario';
-    final userEmail = userData['email'] ?? user.email ?? '';
+    final userName = userData['name'] ?? auth.perfilActivoNombre;
+    // Contacto: el correo del apoderado si el perfil es un hijo.
+    final userEmail = userData['email'] ?? auth.perfilActivoEmail;
 
     // Procesar el check-in (nueva firma simplificada)
     return _bookingService.processQRCheckIn(
-      userId: user.uid,
+      userId: perfilId,
       userName: userName,
       userEmail: userEmail,
     );

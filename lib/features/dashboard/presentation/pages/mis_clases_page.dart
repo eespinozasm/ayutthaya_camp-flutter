@@ -261,7 +261,8 @@ class _MisClasesPageState extends State<MisClasesPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
               child: StreamBuilder<List<Booking>>(
-                stream: _streamFor(user.uid),
+                // Reservas del perfil activo (el alumno o su hijo).
+                stream: _streamFor(authVM.perfilActivoId ?? user.uid),
                 builder: (context, snapshot) {
                   final now = _now();
                   final todas = snapshot.data;

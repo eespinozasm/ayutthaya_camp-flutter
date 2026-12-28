@@ -67,6 +67,9 @@ class _FakeAuthViewModel extends Fake implements AuthViewModel {
 
   @override
   User? get currentUser => conUsuario ? _FakeUser() : null;
+
+  @override
+  String? get perfilActivoId => conUsuario ? 'u1' : null;
 }
 
 class _FakeScheduleViewModel extends Fake implements ClassScheduleViewModel {

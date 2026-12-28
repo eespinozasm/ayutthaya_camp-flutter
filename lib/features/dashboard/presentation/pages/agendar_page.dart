@@ -14,6 +14,7 @@ import '../../../bookings/viewmodels/booking_viewmodel.dart';
 import '../../../bookings/models/booking.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../auth/presentation/widgets/membership_guard.dart';
+import '../../../familia/presentation/widgets/perfil_selector.dart';
 import '../../../../core/services/chilean_holidays.dart';
 import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
@@ -52,6 +53,7 @@ class _AgendarPageState extends State<AgendarPage> {
 
   // Días en que el alumno ya tiene clase (punto ámbar en la tira y el mes).
   StreamSubscription<List<Booking>>? _bookingsSub;
+  String? _bookingsUid;
   Set<DateTime> _diasReservados = const {};
 
   // Horarios suspendidos del día elegido: un stream por día.
@@ -74,7 +76,6 @@ class _AgendarPageState extends State<AgendarPage> {
     _schedulesStream = context
         .read<ClassScheduleViewModel>()
         .getActiveSchedules();
-    _subscribeToBookings();
     _initializeLocale();
   }
 
@@ -92,10 +93,14 @@ class _AgendarPageState extends State<AgendarPage> {
     });
   }
 
-  /// Escucha las reservas del alumno solo para marcar sus días con un punto
-  /// ámbar. Si falla, el punto simplemente no aparece.
-  void _subscribeToBookings() {
-    final userId = context.read<AuthViewModel>().currentUser?.uid;
+  /// Escucha las reservas del perfil activo solo para marcar sus días con un
+  /// punto ámbar. Si falla, el punto simplemente no aparece. Al cambiar de
+  /// perfil (apoderado ↔ hijo) se vuelve a suscribir.
+  void _subscribeToBookings(String? userId) {
+    if (userId == _bookingsUid) return;
+    _bookingsSub?.cancel();
+    _bookingsUid = userId;
+    _diasReservados = const {};
     if (userId == null) return;
     _bookingsSub = context
         .read<BookingViewModel>()
@@ -173,7 +178,7 @@ class _AgendarPageState extends State<AgendarPage> {
   /// Chip del plan: ilimitado, o cuántas clases del mes lleva usadas.
   Widget _buildClassCounter() {
     final authVM = context.read<AuthViewModel>();
-    final userId = authVM.currentUser?.uid;
+    final userId = authVM.perfilActivoId;
 
     if (userId == null) {
       return const SizedBox.shrink();
@@ -302,9 +307,10 @@ class _AgendarPageState extends State<AgendarPage> {
   Future<void> _bookClass(ClassSchedule schedule) async {
     final authVM = context.read<AuthViewModel>();
     final bookingVM = context.read<BookingViewModel>();
-    final user = authVM.currentUser;
+    // Perfil activo: el propio alumno o el hijo que eligió el apoderado.
+    final perfilId = authVM.perfilActivoId;
 
-    if (user == null) {
+    if (perfilId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Debes iniciar sesión para reservar'),
@@ -316,7 +322,7 @@ class _AgendarPageState extends State<AgendarPage> {
 
     // Verificar si ya tiene reserva
     final hasBooking = await bookingVM.hasBookingForClass(
-      user.uid,
+      perfilId,
       schedule.id!,
       _selectedDay,
     );
@@ -391,9 +397,10 @@ class _AgendarPageState extends State<AgendarPage> {
 
     // Crear la reserva
     final booking = Booking(
-      userId: user.uid,
-      userName: user.displayName ?? user.email ?? 'Usuario',
-      userEmail: user.email ?? '',
+      userId: perfilId,
+      userName: authVM.perfilActivoNombre,
+      // Contacto: siempre el correo del apoderado (los hijos no tienen).
+      userEmail: authVM.perfilActivoEmail,
       scheduleId: schedule.id!,
       scheduleTime: schedule.time,
       scheduleType: schedule.type,
@@ -453,6 +460,10 @@ class _AgendarPageState extends State<AgendarPage> {
 
     final hoy = soloFecha(DateTime.now());
     final ultimoDia = _ultimoDiaAgendable(hoy);
+    final auth = context.watch<AuthViewModel>();
+    final perfilId = auth.perfilActivoId;
+    final uid = auth.currentUser?.uid;
+    _subscribeToBookings(perfilId);
 
     return MembershipGuard(
       pageName: 'Agendar',
@@ -475,6 +486,20 @@ class _AgendarPageState extends State<AgendarPage> {
                       ),
                     ),
                   ),
+                  // Por quién se agenda (solo apoderados con hijos)
+                  if (auth.tieneHijos && uid != null)
+                    PerfilSelector(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                      opciones: opcionesDePerfil(
+                        uid: uid,
+                        nombrePropio: auth.perfilActivoEsHijo
+                            ? (auth.currentUser?.displayName ?? '')
+                            : auth.perfilActivoNombre,
+                        hijos: auth.hijos,
+                      ),
+                      activoId: perfilId,
+                      onSelect: auth.activarPerfil,
+                    ),
                   // Horarios desde Firebase: alimentan la tira de días
                   // (puntos y días sin clases) y la lista del día.
                   Expanded(
@@ -574,11 +599,15 @@ class _AgendarPageState extends State<AgendarPage> {
                 }
 
                 final schedule = item as ClassSchedule;
-                final perfil = context.read<AuthViewModel>().perfilAgendable;
+                final auth = context.read<AuthViewModel>();
+                final perfil = auth.perfilAgendable;
 
                 // Usar un widget con estado para evitar flickering
                 return ClassScheduleCard(
-                  key: ValueKey('${schedule.id}_${_selectedDay.toString()}'),
+                  key: ValueKey(
+                    '${schedule.id}_${_selectedDay.toString()}_'
+                    '${auth.perfilActivoId}',
+                  ),
                   schedule: schedule,
                   selectedDay: _selectedDay,
                   onBook: () => _bookClass(schedule),
@@ -587,6 +616,7 @@ class _AgendarPageState extends State<AgendarPage> {
                   duracionMin: duracionClaseMin(schedule.time, horariosDelDia),
                   refreshToken: _bookingRefresh,
                   motivoBloqueo: motivoBloqueo(perfil, schedule.publico),
+                  nombreHijo: auth.hijoActivo?.nombre,
                 );
               },
             ),
@@ -635,6 +665,9 @@ class ClassScheduleCard extends StatefulWidget {
   /// Motivo por el que este alumno no puede agendarla, o null si puede.
   final String? motivoBloqueo;
 
+  /// Nombre del hijo activo: el botón dice "Agendar a Mateo".
+  final String? nombreHijo;
+
   const ClassScheduleCard({
     super.key,
     required this.schedule,
@@ -645,6 +678,7 @@ class ClassScheduleCard extends StatefulWidget {
     this.duracionMin = 90,
     this.refreshToken = 0,
     this.motivoBloqueo,
+    this.nombreHijo,
   });
 
   @override
@@ -686,7 +720,7 @@ class _ClassScheduleCardState extends State<ClassScheduleCard>
   Future<void> _loadData() async {
     final bookingVM = context.read<BookingViewModel>();
     final authVM = context.read<AuthViewModel>();
-    final userId = authVM.currentUser?.uid ?? '';
+    final userId = authVM.perfilActivoId ?? '';
 
     try {
       final results = await Future.wait([
@@ -750,6 +784,7 @@ class _ClassScheduleCardState extends State<ClassScheduleCard>
       cupos: _isLoading ? null : cupos,
       accion: accion,
       motivoBloqueo: widget.motivoBloqueo,
+      nombreHijo: widget.nombreHijo,
       onBook: widget.onBook,
     );
   }

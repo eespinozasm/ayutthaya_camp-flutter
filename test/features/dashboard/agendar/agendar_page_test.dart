@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:ayutthaya_camp/core/services/chilean_holidays.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
+import 'package:ayutthaya_camp/features/familia/models/hijo.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
 import 'package:ayutthaya_camp/features/bookings/viewmodels/booking_viewmodel.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/pages/agendar_page.dart';
@@ -74,6 +75,21 @@ class _FakeAuthViewModel extends Fake implements AuthViewModel {
 
   @override
   PerfilAgendable get perfilAgendable => perfil;
+
+  @override
+  String? get perfilActivoId => 'u1';
+
+  @override
+  String get perfilActivoNombre => 'Ana Alumna';
+
+  @override
+  String get perfilActivoEmail => 'ana@test.cl';
+
+  @override
+  bool get tieneHijos => false;
+
+  @override
+  Hijo? get hijoActivo => null;
 }
 
 class _FakeScheduleViewModel extends Fake implements ClassScheduleViewModel {

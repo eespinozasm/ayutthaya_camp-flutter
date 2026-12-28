@@ -26,6 +26,9 @@ class AgendarClassTile extends StatelessWidget {
   /// Por qué el alumno no puede agendar esta clase ("Solo para mujeres").
   /// Solo se muestra con [AgendarAccion.bloqueada].
   final String? motivoBloqueo;
+
+  /// Si se agenda a un hijo, el botón dice "Reservar a Mateo".
+  final String? nombreHijo;
   final VoidCallback? onBook;
 
   const AgendarClassTile({
@@ -37,6 +40,7 @@ class AgendarClassTile extends StatelessWidget {
     required this.cupos,
     required this.accion,
     this.motivoBloqueo,
+    this.nombreHijo,
     this.onBook,
   });
 
@@ -125,6 +129,7 @@ class AgendarClassTile extends StatelessWidget {
                         cupos: cupos,
                         accion: accion,
                         motivoBloqueo: motivoBloqueo,
+                        nombreHijo: nombreHijo,
                         onBook: onBook,
                         anchoTarjeta:
                             constraints.maxWidth - tiempoAncho - rielAncho,
@@ -189,6 +194,7 @@ class _Tarjeta extends StatelessWidget {
   final CuposInfo? cupos;
   final AgendarAccion accion;
   final String? motivoBloqueo;
+  final String? nombreHijo;
   final VoidCallback? onBook;
   final double anchoTarjeta;
 
@@ -199,6 +205,7 @@ class _Tarjeta extends StatelessWidget {
     required this.cupos,
     required this.accion,
     required this.motivoBloqueo,
+    required this.nombreHijo,
     required this.onBook,
     required this.anchoTarjeta,
   });
@@ -301,6 +308,7 @@ class _Tarjeta extends StatelessWidget {
           const SizedBox(width: 10),
           _BotonAccion(
             accion: accion,
+            etiqueta: etiquetaDeAccion(accion, nombreHijo: nombreHijo),
             compact: compact,
             anchoMax: anchoInterior * 0.52,
             onTap: onBook,
@@ -432,14 +440,25 @@ class _CuposFila extends StatelessWidget {
   }
 }
 
+/// Texto del botón: el de la acción, salvo al reservar para un hijo.
+String etiquetaDeAccion(AgendarAccion accion, {String? nombreHijo}) {
+  if (accion == AgendarAccion.reservar && nombreHijo != null) {
+    final n = nombreHijo.trim();
+    if (n.isNotEmpty) return 'RESERVAR A ${n.toUpperCase()}';
+  }
+  return accion.etiqueta;
+}
+
 class _BotonAccion extends StatelessWidget {
   final AgendarAccion accion;
+  final String etiqueta;
   final bool compact;
   final double anchoMax;
   final VoidCallback? onTap;
 
   const _BotonAccion({
     required this.accion,
+    required this.etiqueta,
     required this.compact,
     required this.anchoMax,
     required this.onTap,
@@ -504,7 +523,7 @@ class _BotonAccion extends StatelessWidget {
                   ),
                   const SizedBox(width: 5),
                 ],
-                Text(accion.etiqueta, style: estilo),
+                Text(etiqueta, style: estilo),
               ],
             ),
           );

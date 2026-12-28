@@ -527,4 +527,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('etiquetaDeAccion', () {
+    test('al reservar para un hijo dice a quién', () {
+      expect(
+        etiquetaDeAccion(AgendarAccion.reservar, nombreHijo: 'Mateo'),
+        'RESERVAR A MATEO',
+      );
+    });
+
+    test('sin hijo o en otra acción, la etiqueta normal', () {
+      expect(etiquetaDeAccion(AgendarAccion.reservar), 'RESERVAR');
+      expect(
+        etiquetaDeAccion(AgendarAccion.agendada, nombreHijo: 'Mateo'),
+        AgendarAccion.agendada.etiqueta,
+      );
+    });
+  });
 }

@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/ui/dash_components.dart';
+import '../../../../core/ui/dash_style.dart';
+import '../../../schedules/models/publico_clase.dart';
+
+/// Selector Mujer / Hombre con etiqueta "SEXO", texto de ayuda y validación
+/// de formulario (obligatorio). Mismo aspecto que un DashTextField.
+class SexoSelector extends StatelessWidget {
+  final SexoAlumno? value;
+  final ValueChanged<SexoAlumno> onChanged;
+  final String? ayuda;
+  final bool enabled;
+
+  const SexoSelector({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.ayuda,
+    this.enabled = true,
+  });
+
+  static const _opciones = [SexoAlumno.mujer, SexoAlumno.hombre];
+
+  @override
+  Widget build(BuildContext context) {
+    return FormField<SexoAlumno>(
+      initialValue: value,
+      validator: (_) => value == null ? 'Elige una opción' : null,
+      builder: (state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 6),
+            child: Text(
+              'SEXO',
+              style: dashDisplay(
+                size: 14,
+                weight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.55),
+                letterSpacing: 2,
+              ),
+            ),
+          ),
+          DashSegmented(
+            labels: [for (final o in _opciones) o.etiqueta],
+            index: value == null ? -1 : _opciones.indexOf(value!),
+            margin: EdgeInsets.zero,
+            onChanged: (i) {
+              if (!enabled) return;
+              state.didChange(_opciones[i]);
+              onChanged(_opciones[i]);
+            },
+          ),
+          if (ayuda != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: 6),
+              child: Text(
+                ayuda!,
+                style: TextStyle(fontSize: 12.5, color: DashColors.muted),
+              ),
+            ),
+          if (state.hasError)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: 6),
+              child: Text(
+                state.errorText!,
+                style: const TextStyle(
+                  color: Color(0xFFF87171),
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

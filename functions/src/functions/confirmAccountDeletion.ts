@@ -13,6 +13,7 @@ import * as crypto from "crypto";
 import {onRequest} from "firebase-functions/v2/https";
 import {logger} from "firebase-functions";
 import {DELETION_REQUESTS_COLLECTION} from "./requestAccountDeletion";
+import {borrarDependientes} from "./dependientes";
 
 /** Página HTML simple (dark, consistente con la app) para la respuesta. */
 function htmlPage(heading: string, body: string, ok: boolean): string {
@@ -89,6 +90,10 @@ export const confirmAccountDeletion = onRequest(
       }
       await batch.commit();
       logger.info(`🗑️ ${bookings.size} bookings eliminados`, {uid});
+
+      // 1b. Hijos a cargo (perfiles dependientes) y sus reservas
+      const hijos = await borrarDependientes(db, uid);
+      if (hijos > 0) logger.info(`🗑️ ${hijos} hijo(s) a cargo eliminados`, {uid});
 
       // 2. Documento de perfil
       await db.collection("users").doc(uid).delete();

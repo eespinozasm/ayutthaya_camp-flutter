@@ -44,9 +44,12 @@ class App extends StatelessWidget {
           create: (_) => AuthViewModel()..checkSession(),
         ),
 
-        // Dashboard ViewModel
-        ChangeNotifierProvider<DashboardViewModel>(
+        // Dashboard ViewModel: sigue al perfil activo (el alumno o uno de
+        // sus hijos), que ya cambia con login, logout y cambio de hijo.
+        ChangeNotifierProxyProvider<AuthViewModel, DashboardViewModel>(
           create: (_) => DashboardViewModel(),
+          update: (_, auth, vm) =>
+              (vm ?? DashboardViewModel())..usarPerfil(auth.perfilActivoId),
         ),
 
         // Payment ViewModel (Firebase directo)

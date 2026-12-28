@@ -5,6 +5,7 @@
     "build": "tsc",
     "build:watch": "tsc --watch",
     "test": "tsc && node --test lib/functions",
+    "test:rules": "tsc && cd .. && firebase emulators:exec --only firestore --project demo-reglas \"node --test functions/lib/functions/rules.test.js\"",
     "serve": "npm run build && firebase emulators:start --only functions",
     "shell": "npm run build && firebase functions:shell",
     "start": "npm run shell",

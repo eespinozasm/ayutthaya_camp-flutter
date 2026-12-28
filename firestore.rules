@@ -12,6 +12,15 @@ service cloud.firestore {
           request.time - duration.value(10, 'm');
     }
 
+    // Hijos a cargo: documentos de users con accountType 'dependent' y
+    // guardianUid. El apoderado puede hacer por su hijo lo mismo que por
+    // sí mismo (leerlo, editarlo, reservar, pagar).
+    function esApoderadoDe(userId) {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(userId))
+          .data.get('guardianUid', '') == request.auth.uid;
+    }
+
     // ============================================
     // SCHOOLS - Lectura pública para registro
     // ============================================
@@ -32,28 +41,47 @@ service cloud.firestore {
     // USERS - Lectura/escritura del propio usuario
     // ============================================
     match /users/{userId} {
-      // Leer: solo el propio usuario o admin
+      // Leer: el propio usuario, el apoderado de un hijo (también la lista
+      // "mis hijos": where guardianUid == uid) o admin
       allow read: if request.auth != null && (
         request.auth.uid == userId ||
+        resource.data.get('guardianUid', '') == request.auth.uid ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Crear: solo al registrarse (crear propio documento), siempre como
-      // alumno. Los admins se crean con la Cloud Function createAdminUser
-      // (Admin SDK, no pasa por estas reglas) o desde la consola.
-      allow create: if request.auth.uid == userId &&
-        request.resource.data.role == 'student';
+      // Crear: al registrarse (crear propio documento), siempre como
+      // alumno; o un apoderado creando a un hijo: id generado (nunca su
+      // uid), dependiente, colgado de él, alumno y sin correo. Los admins
+      // se crean con la Cloud Function createAdminUser (Admin SDK, no pasa
+      // por estas reglas) o desde la consola.
+      allow create: if request.auth != null && (
+        (
+          request.auth.uid == userId &&
+          request.resource.data.role == 'student'
+        ) ||
+        (
+          request.auth.uid != userId &&
+          request.resource.data.get('accountType', '') == 'dependent' &&
+          request.resource.data.get('guardianUid', '') == request.auth.uid &&
+          request.resource.data.role == 'student' &&
+          !('email' in request.resource.data)
+        )
+      );
 
-      // Actualizar: admin cualquier doc; el propio usuario el suyo, pero sin
-      // tocar rol ni vencimiento. De la membresía solo puede pasar a
-      // 'inactive' (plan vencido) o 'pending' (subió su matrícula): activarla
-      // es del flujo de aprobación del admin.
+      // Actualizar: admin cualquier doc; el propio usuario el suyo (o el
+      // apoderado el de su hijo), pero sin tocar rol, vencimiento ni el
+      // vínculo del hijo. De la membresía solo puede pasar a 'inactive'
+      // (plan vencido) o 'pending' (subió su matrícula): activarla es del
+      // flujo de aprobación del admin.
       allow update: if request.auth != null && !recreaUnPerfilExistente() && (
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
         (
-          request.auth.uid == userId &&
+          (
+            request.auth.uid == userId ||
+            resource.data.get('guardianUid', '') == request.auth.uid
+          ) &&
           !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'expirationDate']) &&
+            .hasAny(['role', 'expirationDate', 'guardianUid', 'accountType']) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['membershipStatus']) ||
@@ -110,22 +138,25 @@ service cloud.firestore {
       // - Admin puede leer todo
       allow read: if request.auth != null;
 
-      // Crear: el usuario su propia reserva, o un admin al agregar a un
-      // alumno que fue a la clase sin reservar
+      // Crear: el usuario su propia reserva (o el apoderado la de su hijo),
+      // o un admin al agregar a un alumno que fue a la clase sin reservar
       allow create: if request.auth != null && (
         request.resource.data.userId == request.auth.uid ||
+        esApoderadoDe(request.resource.data.userId) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Actualizar: el usuario dueño o admin
+      // Actualizar: el usuario dueño, el apoderado o admin
       allow update: if request.auth != null && (
         resource.data.userId == request.auth.uid ||
+        esApoderadoDe(resource.data.userId) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Eliminar: el usuario dueño o admin
+      // Eliminar: el usuario dueño, el apoderado o admin
       allow delete: if request.auth != null && (
         resource.data.userId == request.auth.uid ||
+        esApoderadoDe(resource.data.userId) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
     }
@@ -134,15 +165,18 @@ service cloud.firestore {
     // PAYMENTS - Usuarios ven sus pagos, admin ve todos
     // ============================================
     match /payments/{paymentId} {
-      // Leer: el usuario que hizo el pago o admin
+      // Leer: el usuario que hizo el pago, el apoderado del hijo o admin
       allow read: if request.auth != null && (
         resource.data.userId == request.auth.uid ||
+        esApoderadoDe(resource.data.userId) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
       );
 
-      // Crear: usuario autenticado (debe ser su propio pago)
-      allow create: if request.auth != null &&
-        request.resource.data.userId == request.auth.uid;
+      // Crear: usuario autenticado (su propio pago o el de su hijo)
+      allow create: if request.auth != null && (
+        request.resource.data.userId == request.auth.uid ||
+        esApoderadoDe(request.resource.data.userId)
+      );
 
       // Actualizar: solo admin (para aprobar/rechazar pagos)
       allow update: if request.auth != null &&

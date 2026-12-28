@@ -264,7 +264,7 @@ class AdminAlumnoRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        item.email,
+                        item.subtitulo,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

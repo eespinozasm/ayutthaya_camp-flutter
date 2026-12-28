@@ -143,6 +143,46 @@ void main() {
     });
   });
 
+  group('hijos a cargo', () {
+    final hoy = DateTime(2026, 12, 28);
+
+    test('buildAlumnos resuelve el apoderado y la edad del hijo', () {
+      final items = buildAlumnos([
+        MapEntry('ana', {'name': 'Ana Rojas', 'email': 'ana@mail.com'}),
+        MapEntry('h1', {
+          'name': 'Mateo Rojas',
+          'role': 'student',
+          'accountType': 'dependent',
+          'guardianUid': 'ana',
+          'birthDate': Timestamp.fromDate(DateTime(2018, 3, 14)),
+        }),
+      ], hoy: hoy);
+      final hijo = items.singleWhere((e) => e.id == 'h1');
+      expect(hijo.esHijo, isTrue);
+      expect(hijo.guardianName, 'Ana Rojas');
+      expect(hijo.edad, 8);
+      expect(hijo.subtitulo, '8 años · Apoderado: Ana Rojas');
+      final ana = items.singleWhere((e) => e.id == 'ana');
+      expect(ana.esHijo, isFalse);
+      expect(ana.subtitulo, 'ana@mail.com');
+    });
+
+    test('se busca también por el nombre del apoderado', () {
+      final items = [
+        AlumnoItem(
+          id: 'h1',
+          name: 'Mateo',
+          email: 'Sin email',
+          status: AlumnoStatus.active,
+          esHijo: true,
+          guardianName: 'Ana Rojas',
+        ),
+        _item('2', 'Beto', email: 'beto@mail.com'),
+      ];
+      expect(filterAlumnos(items, query: 'rojas').map((e) => e.id), ['h1']);
+    });
+  });
+
   group('filterAlumnos', () {
     final items = [
       _item(

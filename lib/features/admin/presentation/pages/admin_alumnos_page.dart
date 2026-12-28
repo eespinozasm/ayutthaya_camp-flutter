@@ -237,7 +237,7 @@ class _AdminAlumnosPageState extends State<AdminAlumnosPage> {
         builder: (_) => AdminAlumnoHistorialPage(
           userId: item.id,
           userName: item.name,
-          userEmail: item.email,
+          userEmail: item.subtitulo,
         ),
       ),
     );

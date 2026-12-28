@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 import FirebaseCore
 import FirebaseMessaging
 
@@ -17,6 +18,26 @@ import FirebaseMessaging
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+  }
+
+  // Las functions envían cada push con aps.badge = 1 para que el ícono
+  // muestre el globo rojo. iOS NO lo borra solo: hay que ponerlo en 0 al
+  // abrir o volver a la app, si no el "1" queda pegado para siempre.
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    clearAppBadge()
+    super.applicationDidBecomeActive(application)
+  }
+
+  private func clearAppBadge() {
+    if #available(iOS 16.0, *) {
+      UNUserNotificationCenter.current().setBadgeCount(0) { error in
+        if let error = error {
+          NSLog("Badge: no se pudo limpiar: \(error.localizedDescription)")
+        }
+      }
+    } else {
+      UIApplication.shared.applicationIconBadgeNumber = 0
+    }
   }
 
   // Deja el estado del registro APNs donde Dart puede leerlo:

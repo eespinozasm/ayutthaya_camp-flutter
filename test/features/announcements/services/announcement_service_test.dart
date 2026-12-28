@@ -54,6 +54,13 @@ void main() {
         'fcmToken': 'tokCoach',
         'email': 'c@t.com',
       });
+      // Hijo de s1: sin dispositivos; su apoderado ya recibe el anuncio
+      await fake.collection('users').doc('h1').set({
+        'role': 'student',
+        'nombre': 'Mateo',
+        'accountType': 'dependent',
+        'guardianUid': 's1',
+      });
       service = AnnouncementService(firestore: fake);
     });
 
@@ -71,7 +78,8 @@ void main() {
         expect(
           notifs.docs.length,
           4,
-        ); // s1, s2, s4 y coach; ni s3 (sin token) ni el admin
+        ); // s1, s2, s4 y coach; ni s3 (sin token), ni el admin, ni el
+        // hijo h1 (su apoderado s1 ya lo recibe una vez)
         final userIds = notifs.docs.map((d) => d.data()['userId']).toSet();
         expect(userIds, {'s1', 's2', 's4', 'coach'});
         expect(notifs.docs.first.data()['sent'], false);

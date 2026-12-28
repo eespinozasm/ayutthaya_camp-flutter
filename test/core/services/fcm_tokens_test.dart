@@ -147,6 +147,37 @@ void main() {
     });
 
     test(
+      'a un hijo le llega al apoderado, con su nombre en el título',
+      () async {
+        await fake.collection('users').doc('ana').set({
+          'fcmTokens': {
+            'tokAna': {'platform': 'ios'},
+          },
+        });
+        await fake.collection('users').doc('h1').set({
+          'nombre': 'Mateo',
+          'accountType': 'dependent',
+          'guardianUid': 'ana',
+        });
+
+        final created = await createPushForUser(
+          fake,
+          userId: 'h1',
+          title: 'Tu clase es a las 17:00',
+          body: 'Cuerpo',
+        );
+
+        expect(created, true);
+        final doc = (await fake.collection('notifications').get()).docs.first
+            .data();
+        expect(doc['userId'], 'ana');
+        expect(doc['forUserId'], 'h1');
+        expect(doc['tokens'], ['tokAna']);
+        expect(doc['title'], 'Mateo: Tu clase es a las 17:00');
+      },
+    );
+
+    test(
       'devuelve false y no crea doc si el usuario no tiene tokens',
       () async {
         await fake.collection('users').doc('u2').set({'email': 'u2@t.com'});

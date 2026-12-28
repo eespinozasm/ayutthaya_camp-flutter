@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/beta_signup_page.dart';
+import 'package:ayutthaya_camp/features/auth/presentation/pages/completar_sexo_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/email_verification_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/force_password_change_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/forgot_password_page.dart';
@@ -20,6 +21,7 @@ import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmo
 import 'package:ayutthaya_camp/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/widgets/auth_sheets.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/widgets/auth_widgets.dart';
+import 'package:ayutthaya_camp/features/schedules/models/publico_clase.dart';
 
 import 'auth_test_fonts.dart';
 
@@ -94,6 +96,19 @@ class _FakeAuthVM extends Fake implements AuthViewModel {
   Future<void> changeTemporaryPassword(String newPassword) async {
     cambios.add(newPassword);
     if (errorAlCambiar != null) throw errorAlCambiar!;
+  }
+
+  bool pideSexo = false;
+  final List<SexoAlumno> sexosGuardados = [];
+
+  @override
+  bool get needsSexo => pideSexo;
+
+  // No apaga pideSexo a propósito: así la navegación posterior vuelve a
+  // CompletarSexoPage en vez de montar la app real (que necesita Firebase).
+  @override
+  Future<void> guardarSexo(SexoAlumno sexo) async {
+    sexosGuardados.add(sexo);
   }
 }
 
@@ -1294,6 +1309,47 @@ void main() {
         find.text('Error de conexión. Intenta nuevamente.'),
         findsOneWidget,
       );
+    });
+  });
+
+  // =========================================================================
+  group('CompletarSexoPage', () {
+    testWidgets('explica, ofrece las dos opciones y no deja volver atrás', (
+      tester,
+    ) async {
+      _telefono(tester);
+      final vm = _FakeAuthVM()..pideSexo = true;
+      await tester.pumpWidget(_app(const CompletarSexoPage(), vm: vm));
+      await tester.pumpAndSettle();
+
+      expect(find.text('UN DATO MÁS'), findsOneWidget);
+      expect(find.text('SEXO'), findsOneWidget);
+      expect(find.text('MUJER'), findsOneWidget);
+      expect(find.text('HOMBRE'), findsOneWidget);
+      expect(find.text('GUARDAR Y CONTINUAR'), findsOneWidget);
+      expect(find.text('Cerrar sesión'), findsOneWidget);
+      expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
+    });
+
+    testWidgets('sin elegir no guarda; al elegir guarda y sigue', (
+      tester,
+    ) async {
+      _telefono(tester);
+      final vm = _FakeAuthVM()..pideSexo = true;
+      await tester.pumpWidget(_app(const CompletarSexoPage(), vm: vm));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('GUARDAR Y CONTINUAR'));
+      await tester.pumpAndSettle();
+      expect(find.text('Elige una opción'), findsOneWidget);
+      expect(vm.sexosGuardados, isEmpty);
+
+      await tester.tap(find.text('MUJER'));
+      await tester.pump();
+      await tester.tap(find.text('GUARDAR Y CONTINUAR'));
+      await tester.pumpAndSettle();
+      expect(vm.sexosGuardados, [SexoAlumno.mujer]);
+      expect(tester.takeException(), isNull);
     });
   });
 }

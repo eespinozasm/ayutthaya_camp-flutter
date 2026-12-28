@@ -11,8 +11,7 @@ import '../widgets/auth_logic.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_sheets.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/session_home.dart';
-import 'force_password_change_page.dart';
+import '../widgets/destino_tras_login.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -83,9 +82,7 @@ class _LoginPageState extends State<LoginPage> {
 
       // 3) Redirigir según el rol. Las cuentas creadas con contraseña
       //    temporal deben cambiarla antes de entrar.
-      final Widget destination = authVM.mustChangePassword
-          ? const ForcePasswordChangePage()
-          : sessionHome(authVM);
+      final Widget destination = destinoTrasLogin(authVM);
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => destination),

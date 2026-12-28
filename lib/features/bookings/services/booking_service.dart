@@ -509,10 +509,11 @@ class BookingService {
     };
   }
 
-  /// Verificar límite de clases según el plan del usuario
   /// Lanza si el público de la clase excluye al alumno (p. ej. Muay Ying y
-  /// un hombre). La lista de Agendar ya la muestra bloqueada; esto cubre a
-  /// las versiones viejas de la app y cualquier otro camino.
+  /// un hombre, o una clase de adultos y un hijo). La lista de Agendar ya la
+  /// muestra bloqueada; esto cubre a las versiones viejas de la app y
+  /// cualquier otro camino. Siempre lee el perfil: un hijo tampoco puede
+  /// reservar las clases "para todos".
   Future<void> _checkPublico(Booking booking) async {
     final horario = await _firestore
         .collection('class_schedules')
@@ -521,8 +522,6 @@ class BookingService {
     final publico = PublicoClase.fromKey(
       horario.data()?['audience'] as String?,
     );
-    if (publico == PublicoClase.todos) return;
-
     final usuario = await _firestore
         .collection('users')
         .doc(booking.userId)

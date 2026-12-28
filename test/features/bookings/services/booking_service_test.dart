@@ -674,5 +674,33 @@ void main() {
           .get();
       expect(reservas.docs, isEmpty);
     });
+
+    test(
+      'un hijo no puede reservar una clase de adultos (sin audience)',
+      () async {
+        await db.collection('class_schedules').doc('adultos').set({
+          'time': '19:00',
+          'type': 'Muay Thai',
+          'instructor': 'Felipe',
+          'capacity': 20,
+          'daysOfWeek': [6],
+          'active': true,
+          'displayOrder': 1,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        await db.collection('users').doc('mateo').set({
+          'name': 'Mateo',
+          'role': 'student',
+          'membershipStatus': 'active',
+          'sex': 'male',
+          'accountType': 'dependent',
+          'guardianUid': 'ana',
+        });
+        await expectLater(
+          service.createBooking(reserva('mateo', 'adultos')),
+          throwsA(predicate((e) => e.toString().contains('solo adultos'))),
+        );
+      },
+    );
   });
 }

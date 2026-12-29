@@ -4,3 +4,4 @@ Novedades de esta versión:
 - Mis clases, el check-in QR y los pagos siguen al perfil elegido.
 - Los avisos de las clases de tus hijos te llegan a ti, con su nombre al inicio.
 - El panel de administración muestra a los hijos con su edad y apoderado.
+- Mi camino: las alumnas (y las hijas) ven a una peleadora en vez del luchador.

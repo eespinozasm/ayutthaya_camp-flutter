@@ -169,12 +169,14 @@ void main() {
       bool pasada = false,
       bool llena = false,
       bool agendada = false,
+      bool bloqueada = false,
     }) => accionDeClase(
       cargando: cargando,
       suspendida: suspendida,
       pasada: pasada,
       llena: llena,
       agendada: agendada,
+      bloqueada: bloqueada,
     );
 
     test('por defecto se puede reservar', () {
@@ -211,6 +213,23 @@ void main() {
       );
       expect(accion(llena: true, agendada: true), AgendarAccion.llena);
       expect(accion(cargando: true, pasada: true), AgendarAccion.cargando);
+    });
+
+    test('bloqueada por público reemplaza a reservar', () {
+      expect(accion(bloqueada: true), AgendarAccion.bloqueada);
+      expect(accion(), AgendarAccion.reservar);
+      expect(AgendarAccion.bloqueada.habilitada, isFalse);
+      expect(AgendarAccion.bloqueada.etiqueta, 'NO DISPONIBLE');
+    });
+
+    test('suspendida, finalizada, llena y agendada mandan sobre bloqueada', () {
+      expect(
+        accion(bloqueada: true, suspendida: true),
+        AgendarAccion.suspendida,
+      );
+      expect(accion(bloqueada: true, pasada: true), AgendarAccion.finalizada);
+      expect(accion(bloqueada: true, llena: true), AgendarAccion.llena);
+      expect(accion(bloqueada: true, agendada: true), AgendarAccion.agendada);
     });
   });
 

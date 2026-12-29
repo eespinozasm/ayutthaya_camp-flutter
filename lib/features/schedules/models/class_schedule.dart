@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'publico_clase.dart';
+
 class ClassSchedule {
   final String? id;
   final String time; // "07:00", "08:00", etc.
@@ -9,6 +11,9 @@ class ClassSchedule {
   final List<int> daysOfWeek; // [1,2,3,4,5,6,7] = Lun-Dom, 1=Lunes, 7=Domingo
   final bool active; // Si la clase está activa
   final int displayOrder; // Orden de visualización
+
+  /// A quién va dirigida (todos, mujeres, niños). Firestore: `audience`.
+  final PublicoClase publico;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -21,6 +26,7 @@ class ClassSchedule {
     required this.daysOfWeek,
     this.active = true,
     this.displayOrder = 0,
+    this.publico = PublicoClase.todos,
     required this.createdAt,
     this.updatedAt,
   });
@@ -35,6 +41,7 @@ class ClassSchedule {
       'daysOfWeek': daysOfWeek,
       'active': active,
       'displayOrder': displayOrder,
+      'audience': publico.key,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
     };
@@ -53,6 +60,7 @@ class ClassSchedule {
       daysOfWeek: List<int>.from(data['daysOfWeek'] ?? [1, 2, 3, 4, 5, 6, 7]),
       active: data['active'] ?? true,
       displayOrder: data['displayOrder'] ?? 0,
+      publico: PublicoClase.fromKey(data['audience'] as String?),
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       updatedAt: data['updatedAt'] != null
           ? (data['updatedAt'] as Timestamp).toDate()

@@ -4,8 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../features/auth/presentation/pages/login_page.dart';
-import '../features/auth/presentation/pages/force_password_change_page.dart';
-import '../features/auth/presentation/widgets/session_home.dart';
+import '../features/auth/presentation/widgets/destino_tras_login.dart';
 import '../features/auth/presentation/pages/register_page.dart';
 import '../features/auth/presentation/pages/forgot_password_page.dart';
 import '../features/auth/presentation/pages/beta_signup_page.dart';
@@ -45,9 +44,12 @@ class App extends StatelessWidget {
           create: (_) => AuthViewModel()..checkSession(),
         ),
 
-        // Dashboard ViewModel
-        ChangeNotifierProvider<DashboardViewModel>(
+        // Dashboard ViewModel: sigue al perfil activo (el alumno o uno de
+        // sus hijos), que ya cambia con login, logout y cambio de hijo.
+        ChangeNotifierProxyProvider<AuthViewModel, DashboardViewModel>(
           create: (_) => DashboardViewModel(),
+          update: (_, auth, vm) =>
+              (vm ?? DashboardViewModel())..usarPerfil(auth.perfilActivoId),
         ),
 
         // Payment ViewModel (Firebase directo)
@@ -141,12 +143,8 @@ class _SplashDecider extends StatelessWidget {
           return const LoginPage();
         }
 
-        // Contraseña temporal pendiente de cambio: bloquear hasta definirla
-        if (vm.mustChangePassword) {
-          return const ForcePasswordChangePage();
-        }
-
-        return sessionHome(vm);
+        // Contraseña temporal pendiente, sexo sin declarar, o la app.
+        return destinoTrasLogin(vm);
       },
     );
   }

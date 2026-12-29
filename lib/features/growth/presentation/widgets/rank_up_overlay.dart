@@ -2,23 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/services/ranking_service.dart';
+import '../../../schedules/models/publico_clase.dart';
 import '../growth_tiers.dart';
 
 /// Celebración de subida de rango. Mostrar con [RankUpOverlay.mostrar];
 /// el caller persiste el visto al cerrarse (en cualquier forma de cierre).
 class RankUpOverlay extends StatefulWidget {
   final MuayThaiRank rango;
+  final SexoAlumno? sexo;
 
-  const RankUpOverlay({super.key, required this.rango});
+  const RankUpOverlay({super.key, required this.rango, this.sexo});
 
-  static Future<void> mostrar(BuildContext context, MuayThaiRank rango) {
+  static Future<void> mostrar(
+    BuildContext context,
+    MuayThaiRank rango, {
+    SexoAlumno? sexo,
+  }) {
     return showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Subida de rango',
       barrierColor: Colors.black,
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, __, ___) => RankUpOverlay(rango: rango),
+      pageBuilder: (_, __, ___) => RankUpOverlay(rango: rango, sexo: sexo),
       transitionBuilder: (_, anim, __, child) =>
           FadeTransition(opacity: anim, child: child),
     );
@@ -83,7 +89,7 @@ class _RankUpOverlayState extends State<RankUpOverlay>
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(child: Center(child: tier.ilustracion(height: 380))),
+                  Expanded(child: Center(child: tier.ilustracion(height: 380, sexo: widget.sexo))),
                   Transform.scale(
                     scale: 0.6 + 0.4 * _escalaTitulo.value,
                     child: Column(

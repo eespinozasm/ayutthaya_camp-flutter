@@ -1,4 +1,5 @@
 import '../../../core/services/attendance_window.dart';
+import '../../schedules/models/publico_clase.dart';
 import '../models/booking.dart';
 
 /// Reglas puras del check-in por QR: qué clase le corresponde a un escaneo.
@@ -11,6 +12,7 @@ class ClaseDeHoy {
   final String instructor;
   final DateTime inicio;
   final bool esPrimeraDelDia;
+  final PublicoClase publico;
 
   const ClaseDeHoy({
     required this.id,
@@ -19,6 +21,7 @@ class ClaseDeHoy {
     required this.instructor,
     required this.inicio,
     this.esPrimeraDelDia = false,
+    this.publico = PublicoClase.todos,
   });
 
   bool abierta(DateTime now) => AttendanceWindow.isOpen(

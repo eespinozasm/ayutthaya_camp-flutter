@@ -13,6 +13,7 @@ import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
 import {collectTokens} from "./fcmTokens";
+import {esDependiente, nombreDe} from "./dependientes";
 
 /**
  * Los coaches (classVisibility == 'own') solo gestionan sus clases: las
@@ -103,10 +104,22 @@ export const notifyAdminsOnUserCreated = onDocumentCreated(
     if (user.role !== "student") return;
 
     const name = user.name || user.email || "Nuevo alumno";
+    let title = "👤 Nuevo Usuario Registrado";
+    let body = `${name} se ha registrado en la aplicación`;
+    if (esDependiente(user)) {
+      // Hijo creado por su apoderado desde la app.
+      const guardian = await admin.firestore()
+        .collection("users").doc(String(user.guardianUid)).get();
+      const apoderado = nombreDe(guardian.data()) || guardian.data()?.email;
+      title = "👤 Nuevo alumno a cargo";
+      body = apoderado ?
+        `${name} fue inscrito por su apoderado ${apoderado}` :
+        `${name} fue inscrito por su apoderado`;
+    }
     const count = await notifyAdmins({
       ownersOnly: true,
-      title: "👤 Nuevo Usuario Registrado",
-      body: `${name} se ha registrado en la aplicación`,
+      title,
+      body,
       data: {
         type: "new_user",
         userId: event.params.userId,

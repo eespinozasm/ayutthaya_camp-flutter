@@ -679,6 +679,10 @@ class PerfilView extends StatelessWidget {
   /// Sección completa de Mi Camino (justo bajo la identidad).
   final Widget miCamino;
 
+  /// Sección "Mi familia" (hijos a cargo), entre Mi Camino y Datos
+  /// personales. Null si no corresponde mostrarla.
+  final Widget? miFamilia;
+
   final Future<void> Function() onRefresh;
   final VoidCallback onBack;
   final VoidCallback onChangePhoto;
@@ -710,6 +714,7 @@ class PerfilView extends StatelessWidget {
     this.rankLabel,
     this.rankColor = DashColors.orange,
     required this.miCamino,
+    this.miFamilia,
     required this.onRefresh,
     required this.onBack,
     required this.onChangePhoto,
@@ -776,6 +781,7 @@ class PerfilView extends StatelessWidget {
                                 ],
                                 const SizedBox(height: 16),
                                 miCamino,
+                                if (miFamilia != null) miFamilia!,
                                 const DashSectionHeader(
                                   'Datos personales',
                                   padding: EdgeInsets.fromLTRB(2, 22, 2, 9),

@@ -9,11 +9,13 @@ import 'package:provider/provider.dart';
 import 'package:ayutthaya_camp/core/services/chilean_holidays.dart';
 import 'package:ayutthaya_camp/core/ui/dash_components.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
+import 'package:ayutthaya_camp/features/familia/models/hijo.dart';
 import 'package:ayutthaya_camp/features/bookings/models/booking.dart';
 import 'package:ayutthaya_camp/features/bookings/viewmodels/booking_viewmodel.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/pages/agendar_page.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/agendar_logic.dart';
 import 'package:ayutthaya_camp/features/schedules/models/class_schedule.dart';
+import 'package:ayutthaya_camp/features/schedules/models/publico_clase.dart';
 import 'package:ayutthaya_camp/features/schedules/viewmodels/class_schedule_viewmodel.dart';
 
 import 'agendar_test_fonts.dart';
@@ -65,8 +67,29 @@ class _FakeUser extends Fake implements User {
 }
 
 class _FakeAuthViewModel extends Fake implements AuthViewModel {
+  /// Por defecto un hombre adulto: Muay Ying se le bloquea.
+  PerfilAgendable perfil = const PerfilAgendable(sexo: SexoAlumno.hombre);
+
   @override
   User? get currentUser => _FakeUser();
+
+  @override
+  PerfilAgendable get perfilAgendable => perfil;
+
+  @override
+  String? get perfilActivoId => 'u1';
+
+  @override
+  String get perfilActivoNombre => 'Ana Alumna';
+
+  @override
+  String get perfilActivoEmail => 'ana@test.cl';
+
+  @override
+  bool get tieneHijos => false;
+
+  @override
+  Hijo? get hijoActivo => null;
 }
 
 class _FakeScheduleViewModel extends Fake implements ClassScheduleViewModel {
@@ -146,15 +169,18 @@ class _FakeBookingViewModel extends Fake implements BookingViewModel {
 ClassSchedule _clase(
   String time, {
   String instructor = 'Francisco Poveda',
+  String type = 'Muay Thai',
   int capacity = 30,
   List<int> dias = const [1, 2, 3, 4, 5, 6, 7],
+  PublicoClase publico = PublicoClase.todos,
 }) => ClassSchedule(
   id: 'c$time',
   time: time,
   instructor: instructor,
-  type: 'Muay Thai',
+  type: type,
   capacity: capacity,
   daysOfWeek: dias,
+  publico: publico,
   createdAt: DateTime(2026, 1, 1),
 );
 
@@ -333,6 +359,29 @@ void main() {
 
       expect(find.text('Llena'), findsOneWidget);
       expect(find.text('¡Últimos 3 cupos!'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('un hombre ve Muay Ying bloqueada con el motivo', (
+      tester,
+    ) async {
+      _telefono(tester, alto: 1400);
+      await _abrir(tester, [
+        _clase('21:00'),
+        _clase(
+          '22:00',
+          type: 'Muay Ying',
+          instructor: 'Dante',
+          publico: PublicoClase.mujeres,
+        ),
+        _clase('23:00', type: 'Muay Thai Kids', publico: PublicoClase.ninos),
+      ]);
+      await _irASemanaSiguiente(tester);
+
+      expect(find.text('RESERVAR'), findsOneWidget); // la de las 21:00
+      expect(find.text('NO DISPONIBLE'), findsNWidgets(2));
+      expect(find.text('Solo para mujeres'), findsOneWidget);
+      expect(find.text('Solo para niños'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

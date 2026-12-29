@@ -61,16 +61,17 @@ class _PagosPageState extends State<PagosPage> {
     final authVM = context.read<AuthViewModel>();
     final paymentVM = context.read<PaymentViewModel>();
 
-    final user = authVM.currentUser;
-    if (user == null) {
+    // Perfil activo: el alumno o el hijo que eligió el apoderado.
+    final perfilId = authVM.perfilActivoId;
+    if (perfilId == null) {
       mostrarSnackPagos(context, 'Error: Usuario no autenticado');
       return;
     }
 
     final exito = await paymentVM.createPayment(
-      userId: user.uid,
-      userName: user.displayName ?? user.email ?? 'Usuario',
-      userEmail: user.email ?? '',
+      userId: perfilId,
+      userName: authVM.perfilActivoNombre,
+      userEmail: authVM.perfilActivoEmail,
       type: tipo,
       amount: pago.monto,
       plan: pago.nombrePlan,
@@ -158,9 +159,9 @@ class _PagosPageState extends State<PagosPage> {
                       ),
                     )
                   : _contenido(
-                      uid: user.uid,
-                      status: authVM.membershipStatus,
-                      vence: authVM.expirationDate,
+                      uid: authVM.perfilActivoId ?? user.uid,
+                      status: authVM.perfilActivoMembresia,
+                      vence: authVM.perfilActivoVence,
                     ),
             ),
           ],

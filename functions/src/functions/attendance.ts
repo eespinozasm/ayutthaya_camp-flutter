@@ -14,6 +14,7 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
 import {collectTokens} from "./fcmTokens";
+import {destinatarioDe} from "./dependientes";
 
 const TZ = "America/Santiago";
 const MINUTE = 60 * 1000;
@@ -196,18 +197,20 @@ async function sendPrompt(
   booking: admin.firestore.DocumentData,
   endMs: number,
 ): Promise<void> {
-  const user = await db.collection("users").doc(booking.userId).get();
-  const tokens = collectTokens(user.data());
+  // Si la reserva es de un hijo, el aviso va al apoderado con su nombre.
+  const dest = await destinatarioDe(db, booking.userId);
+  const tokens = collectTokens(dest.data);
   if (tokens.length === 0) return;
   const clase = `${booking.scheduleType} de las ${booking.scheduleTime}`;
   const limite = chileTime(confirmDeadline(endMs));
   await db.collection("notifications").add({
-    userId: booking.userId,
+    userId: dest.userId,
+    ...(dest.forUserId ? {forUserId: dest.forUserId} : {}),
     fcmToken: tokens[0],
     tokens,
-    title: kind === "prompt" ?
+    title: dest.prefijo + (kind === "prompt" ?
       "¿Entrenaste hoy? 🥊" :
-      "Último aviso: confirma tu clase ⏳",
+      "Último aviso: confirma tu clase ⏳"),
     body: kind === "prompt" ?
       `Confirma tu clase de ${clase} antes de las ${limite} para sumarla a ` +
         "Mi Camino." :

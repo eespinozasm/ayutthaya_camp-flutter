@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/services/ranking_service.dart';
+import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
 import '../../../growth/presentation/growth_tiers.dart';
 import '../../../growth/presentation/viewmodels/growth_viewmodel.dart';
 import 'package:ayutthaya_camp/core/ui/dash_style.dart';
@@ -77,7 +78,10 @@ class MiniCaminoCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    tier.ilustracion(height: 92),
+                    tier.ilustracion(
+                      height: 92,
+                      sexo: context.watch<AuthViewModel>().perfilActivoSexo,
+                    ),
                   ],
                 ),
               ),

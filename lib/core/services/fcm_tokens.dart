@@ -76,6 +76,10 @@ Future<void> savePushDiag(
 /// Crea el doc en `notifications` (que envía la Cloud Function) dirigido a
 /// TODOS los dispositivos del usuario. Si no se entrega [userData], lee el
 /// doc del usuario. Devuelve false si el usuario no tiene ningún token.
+///
+/// Si [userId] es un hijo (perfil dependiente, sin dispositivos), la push
+/// va al apoderado: `userId` pasa a ser su uid, `forUserId` guarda al hijo
+/// y el título empieza con su nombre ("Mateo: …").
 Future<bool> createPushForUser(
   FirebaseFirestore firestore, {
   required String userId,
@@ -84,17 +88,33 @@ Future<bool> createPushForUser(
   required String body,
   Map<String, dynamic>? data,
 }) async {
-  final user =
+  var user =
       userData ??
       (await firestore.collection('users').doc(userId).get()).data();
+  var destinatario = userId;
+  var titulo = title;
+  String? forUserId;
+
+  final guardianUid = user?['guardianUid'];
+  if (user?['accountType'] == 'dependent' &&
+      guardianUid is String &&
+      guardianUid.isNotEmpty) {
+    forUserId = userId;
+    destinatario = guardianUid;
+    final nombre = '${user?['nombre'] ?? user?['name'] ?? ''}'.trim();
+    if (nombre.isNotEmpty) titulo = '$nombre: $title';
+    user = (await firestore.collection('users').doc(guardianUid).get()).data();
+  }
+
   final tokens = fcmTokensFromUser(user);
   if (tokens.isEmpty) return false;
 
   await firestore.collection('notifications').add({
-    'userId': userId,
+    'userId': destinatario,
+    if (forUserId != null) 'forUserId': forUserId,
     'fcmToken': tokens.first,
     'tokens': tokens,
-    'title': title,
+    'title': titulo,
     'body': body,
     'data': data ?? {},
     'createdAt': FieldValue.serverTimestamp(),

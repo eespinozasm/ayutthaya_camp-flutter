@@ -7,12 +7,15 @@ import '../../../../core/services/attendance_window.dart';
 import '../../../auth/perfil_inicial.dart';
 
 class DashboardViewModel extends ChangeNotifier {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
 
   StreamSubscription<QuerySnapshot>? _bookingsSubscription;
-  StreamSubscription<User?>? _authSubscription;
   StreamSubscription<DocumentSnapshot>? _userDocSubscription;
+
+  // Cada carga lleva su generación: si el perfil cambia mientras una carga
+  // vieja está en un await, esa carga se descarta al volver.
+  int _generacion = 0;
 
   // Snapshot del último userData y bookings vistos por los listeners. Ambos
   // listeners (user doc y bookings) recalculan métricas usando estos
@@ -22,12 +25,12 @@ class DashboardViewModel extends ChangeNotifier {
   Map<String, dynamic>? _lastUserData;
   List<QueryDocumentSnapshot>? _lastBookingsDocs;
 
-  // uid del usuario actualmente cargado. Si cambia (logout o login con otra
-  // cuenta), reseteamos el estado y recargamos. Sin esto, el ViewModel —que
-  // vive todo el ciclo de la app vía MultiProvider— se quedaba con los datos
-  // del usuario anterior y un listener de bookings apuntando a su uid viejo,
-  // así que al loguearse otra persona veía la membresía y las clases del
-  // primero.
+  // Id del perfil actualmente cargado: el uid del alumno o el id de un hijo
+  // (perfil activo de AuthViewModel). Si cambia (logout, login con otra
+  // cuenta, cambio de hijo), reseteamos el estado y recargamos. Sin esto,
+  // el ViewModel —que vive todo el ciclo de la app vía MultiProvider— se
+  // quedaba con los datos del perfil anterior y un listener de bookings
+  // apuntando a su id viejo.
   String? _currentUid;
 
   // -------------------------
@@ -67,33 +70,35 @@ class DashboardViewModel extends ChangeNotifier {
   bool loading = true;
   String? errorMsg;
 
-  DashboardViewModel() {
-    // En vez de llamar _cargarDashboard() directo, escuchamos authStateChanges.
-    // authStateChanges emite el estado actual al suscribirse, así que cubre
-    // tanto el primer arranque como cualquier cambio posterior (login,
-    // logout, cambio de cuenta).
-    _authSubscription = _auth.authStateChanges().listen(_onAuthChanged);
-  }
+  /// No escucha a Auth por su cuenta: el perfil se lo entrega
+  /// `ChangeNotifierProxyProvider` desde `AuthViewModel.perfilActivoId`,
+  /// que ya cambia con login, logout y cambio de hijo.
+  DashboardViewModel({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   @override
   void dispose() {
-    _authSubscription?.cancel();
     _bookingsSubscription?.cancel();
     _userDocSubscription?.cancel();
     super.dispose();
   }
 
-  void _onAuthChanged(User? user) {
-    final newUid = user?.uid;
-    if (newUid == _currentUid) return;
+  /// Perfil sobre el que opera el inicio. Null = sin sesión.
+  String? get perfilId => _currentUid;
+
+  /// Carga (o descarta) el perfil indicado. Sin cambio, no hace nada.
+  void usarPerfil(String? perfilId) {
+    if (perfilId == _currentUid) return;
 
     debugPrint(
-      '🔁 DashboardViewModel: usuario cambió ($_currentUid → $newUid)',
+      '🔁 DashboardViewModel: perfil cambió ($_currentUid → $perfilId)',
     );
-    _currentUid = newUid;
+    _currentUid = perfilId;
+    _generacion++;
     _resetState();
 
-    if (newUid != null) {
+    if (perfilId != null) {
       _cargarDashboard();
     } else {
       loading = false;
@@ -141,16 +146,21 @@ class DashboardViewModel extends ChangeNotifier {
   // Carga inicial del Dashboard
   // ---------------------------------------------------------------------------
   Future<void> _cargarDashboard() async {
+    final gen = _generacion;
+    // La carga vieja no debe pisar al perfil nuevo.
+    bool obsoleta() => gen != _generacion;
     try {
       loading = true;
       notifyListeners();
 
       final user = _auth.currentUser;
+      final perfilId = _currentUid;
       debugPrint(
-        '🔍 DashboardViewModel._cargarDashboard - user: ${user?.email}',
+        '🔍 DashboardViewModel._cargarDashboard - user: ${user?.email} '
+        'perfil: $perfilId',
       );
 
-      if (user == null) {
+      if (user == null || perfilId == null) {
         debugPrint(
           '❌ DashboardViewModel._cargarDashboard - No hay usuario autenticado',
         );
@@ -159,15 +169,16 @@ class DashboardViewModel extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      // Un hijo no tiene cuenta: jamás se le crea un perfil "si falta".
+      final esLaPropiaCuenta = perfilId == user.uid;
 
       // Leer datos del usuario desde Firestore
-      debugPrint('🔍 Intentando leer usuario: ${user.uid}');
-      debugPrint('   Email: ${user.email}');
-      debugPrint('   Verificado: ${user.emailVerified}');
+      debugPrint('🔍 Intentando leer perfil: $perfilId');
 
       DocumentSnapshot userDoc;
       try {
-        userDoc = await _firestore.collection('users').doc(user.uid).get();
+        userDoc = await _firestore.collection('users').doc(perfilId).get();
+        if (obsoleta()) return;
       } catch (e) {
         debugPrint('❌ Error al leer documento de usuario: $e');
         if (e.toString().contains('permission-denied')) {
@@ -186,6 +197,14 @@ class DashboardViewModel extends ChangeNotifier {
         debugPrint('📦 Datos del documento: ${userDoc.data()}');
       }
 
+      if (!userDoc.exists && !esLaPropiaCuenta) {
+        debugPrint('⚠️ El hijo $perfilId ya no existe');
+        loading = false;
+        errorMsg = 'Este perfil ya no existe';
+        notifyListeners();
+        return;
+      }
+
       if (!userDoc.exists) {
         debugPrint(
           '⚠️ DashboardViewModel._cargarDashboard - Usuario no existe en Firestore',
@@ -202,11 +221,13 @@ class DashboardViewModel extends ChangeNotifier {
             email: user.email ?? '',
             nombre: user.displayName ?? '',
           );
+          if (obsoleta()) return;
 
           debugPrint('✅ Documento de usuario creado exitosamente');
 
           // Volver a leer el documento recién creado
           userDoc = await _firestore.collection('users').doc(user.uid).get();
+          if (obsoleta()) return;
 
           if (!userDoc.exists) {
             debugPrint('❌ Error: No se pudo crear el documento del usuario');
@@ -240,10 +261,11 @@ class DashboardViewModel extends ChangeNotifier {
         if (DateTime.now().isAfter(expirationDateTime) &&
             currentStatus == 'active') {
           debugPrint('⚠️ Plan vencido — marcando inactive');
-          await _firestore.collection('users').doc(user.uid).update({
+          await _firestore.collection('users').doc(perfilId).update({
             'membershipStatus': 'inactive',
             'updatedAt': FieldValue.serverTimestamp(),
           });
+          if (obsoleta()) return;
           userData['membershipStatus'] = 'inactive';
         }
       }
@@ -251,17 +273,19 @@ class DashboardViewModel extends ChangeNotifier {
       _applyUserData(userData);
 
       // Leer las bookings del usuario para calcular métricas (primera vez)
-      await _calcularMetricas(user.uid, userData);
+      await _calcularMetricas(perfilId, userData);
+      if (obsoleta()) return;
 
       // Leer últimos 3 pagos
-      await _cargarUltimosPagos(user.uid);
+      await _cargarUltimosPagos(perfilId);
+      if (obsoleta()) return;
 
       // Listeners en tiempo real: bookings (clases) y user doc (membresía,
       // plan, classesPerMonth). El listener del user doc es lo que permite
       // que el dashboard se actualice automáticamente cuando un admin
       // aprueba un pago, sin que el usuario tenga que pull-to-refresh.
-      _setupBookingsListener(user.uid);
-      _setupUserDocListener(user.uid);
+      _setupBookingsListener(perfilId);
+      _setupUserDocListener(perfilId);
 
       loading = false;
       errorMsg = null;

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../schedules/models/publico_clase.dart';
 import '../growth_tiers.dart';
 
 /// Avatar protagonista de Mi Camino: ilustración recortada del tier con
@@ -19,11 +20,15 @@ class FighterAvatar extends StatefulWidget {
   final double progreso;
   final double height;
 
+  /// Sexo del perfil: una mujer ve a la peleadora.
+  final SexoAlumno? sexo;
+
   const FighterAvatar({
     super.key,
     required this.tier,
     required this.progreso,
     this.height = 340,
+    this.sexo,
   });
 
   @override
@@ -184,7 +189,7 @@ class _FighterAvatarState extends State<FighterAvatar>
                       scaleX: escalaX,
                       scaleY: escalaY,
                       alignment: Alignment.bottomCenter,
-                      child: tier.ilustracion(height: alto),
+                      child: tier.ilustracion(height: alto, sexo: widget.sexo),
                     ),
                   ),
                 ),

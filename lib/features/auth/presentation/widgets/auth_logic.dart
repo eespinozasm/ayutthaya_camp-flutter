@@ -1,5 +1,7 @@
 import 'package:ayutthaya_camp/utils/validators.dart';
 
+import '../../../schedules/models/publico_clase.dart';
+
 /// Lógica pura de las pantallas de acceso (sin Flutter ni Firebase): permite
 /// probarla con tests unitarios.
 
@@ -107,3 +109,8 @@ bool mustBlockUnverifiedLogin({
   required bool isAdmin,
   required String email,
 }) => hasUser && !emailVerified && !isAdmin && !email.startsWith('admin');
+
+/// ¿Hay que pedirle el sexo al entrar? Solo a los alumnos: los admins no
+/// agendan y no lo necesitan.
+bool faltaSexo({required String role, required String? sex}) =>
+    role == 'student' && SexoAlumno.fromKey(sex) == null;

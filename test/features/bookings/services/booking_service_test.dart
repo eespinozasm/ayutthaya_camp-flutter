@@ -598,4 +598,109 @@ void main() {
       expect((await leer('b'))['status'], 'confirmed');
     });
   });
+
+  group('BookingService - público de la clase', () {
+    late FakeFirebaseFirestore db;
+    late BookingService service;
+    // Sábado en el pasado: no aplica la regla "la clase ya comenzó".
+    final fecha = DateTime(2025, 1, 18);
+
+    Booking reserva(String userId, String scheduleId) => Booking(
+      userId: userId,
+      userName: 'Alguien',
+      userEmail: '$userId@test.cl',
+      scheduleId: scheduleId,
+      scheduleTime: '15:00',
+      scheduleType: 'Muay Ying',
+      instructor: 'Dante',
+      classDate: fecha,
+      createdAt: DateTime.now(),
+    );
+
+    setUp(() async {
+      db = FakeFirebaseFirestore();
+      await db.collection('class_schedules').doc('ying').set({
+        'time': '15:00',
+        'type': 'Muay Ying',
+        'instructor': 'Dante',
+        'capacity': 20,
+        'daysOfWeek': [6],
+        'active': true,
+        'displayOrder': 13,
+        'audience': 'women',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await db
+          .collection('class_schedules')
+          .doc('ying')
+          .collection('capacity_tracking')
+          .doc('2025-01-18')
+          .set({
+            'currentBookings': 0,
+            'maxCapacity': 20,
+            'scheduleId': 'ying',
+            'classDate': Timestamp.fromDate(fecha),
+            'lastUpdated': FieldValue.serverTimestamp(),
+          });
+      for (final (id, sex) in [('ana', 'female'), ('juan', 'male')]) {
+        await db.collection('users').doc(id).set({
+          'email': '$id@test.cl',
+          'name': id,
+          'role': 'student',
+          'membershipStatus': 'active',
+          'sex': sex,
+        });
+      }
+      service = BookingService(firestore: db);
+    });
+
+    test('una mujer puede reservar Muay Ying', () async {
+      await service.createBooking(reserva('ana', 'ying'));
+      final reservas = await db
+          .collection('bookings')
+          .where('userId', isEqualTo: 'ana')
+          .get();
+      expect(reservas.docs.length, 1);
+    });
+
+    test('un hombre no puede reservar Muay Ying', () async {
+      await expectLater(
+        service.createBooking(reserva('juan', 'ying')),
+        throwsA(predicate((e) => e.toString().contains('solo para mujeres'))),
+      );
+      final reservas = await db
+          .collection('bookings')
+          .where('userId', isEqualTo: 'juan')
+          .get();
+      expect(reservas.docs, isEmpty);
+    });
+
+    test(
+      'un hijo no puede reservar una clase de adultos (sin audience)',
+      () async {
+        await db.collection('class_schedules').doc('adultos').set({
+          'time': '19:00',
+          'type': 'Muay Thai',
+          'instructor': 'Felipe',
+          'capacity': 20,
+          'daysOfWeek': [6],
+          'active': true,
+          'displayOrder': 1,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        await db.collection('users').doc('mateo').set({
+          'name': 'Mateo',
+          'role': 'student',
+          'membershipStatus': 'active',
+          'sex': 'male',
+          'accountType': 'dependent',
+          'guardianUid': 'ana',
+        });
+        await expectLater(
+          service.createBooking(reserva('mateo', 'adultos')),
+          throwsA(predicate((e) => e.toString().contains('solo adultos'))),
+        );
+      },
+    );
+  });
 }

@@ -9,7 +9,7 @@ import '../widgets/auth_logic.dart';
 import '../widgets/auth_password_requirements.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_widgets.dart';
-import '../widgets/session_home.dart';
+import '../widgets/destino_tras_login.dart';
 import 'login_page.dart';
 
 /// Cambio de contraseña obligatorio al primer login.
@@ -65,7 +65,7 @@ class _ForcePasswordChangePageState extends State<ForcePasswordChangePage> {
       );
 
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => sessionHome(authVM)),
+        MaterialPageRoute(builder: (_) => destinoTrasLogin(authVM)),
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {

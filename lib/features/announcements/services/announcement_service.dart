@@ -37,6 +37,9 @@ class AnnouncementService {
 
       final emoji = _typeEmoji[announcement.type] ?? '📢';
       for (final student in students.docs) {
+        // Los hijos no tienen dispositivos y su apoderado ya recibe el
+        // anuncio por su propia cuenta: evita repetirlo por cada hijo.
+        if (student.data()['accountType'] == 'dependent') continue;
         await createPushForUser(
           _firestore,
           userId: student.id,

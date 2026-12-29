@@ -45,6 +45,21 @@ class _FakeAuth extends Fake implements AuthViewModel {
 
   @override
   DateTime? get expirationDate => vence;
+
+  @override
+  String? get perfilActivoId => usuario?.uid;
+
+  @override
+  String get perfilActivoNombre => usuario?.displayName ?? 'Usuario';
+
+  @override
+  String get perfilActivoEmail => usuario?.email ?? '';
+
+  @override
+  String get perfilActivoMembresia => estado;
+
+  @override
+  DateTime? get perfilActivoVence => vence;
 }
 
 class _FakePaymentVM extends Fake implements PaymentViewModel {

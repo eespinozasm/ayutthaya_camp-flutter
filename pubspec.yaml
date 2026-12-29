@@ -4,7 +4,7 @@ description: "Gym scheduler project"
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
  
-version: 1.2.1+107
+version: 1.2.3+107
 
 environment:
   sdk: ^3.9.2
@@ -54,6 +54,9 @@ flutter:
     - assets/growth/tier1_cut.webp
     - assets/growth/tier2_cut.webp
     - assets/growth/tier3_cut.webp
+    - assets/growth/tier1_mujer_cut.webp
+    - assets/growth/tier2_mujer_cut.webp
+    - assets/growth/tier3_mujer_cut.webp
   fonts:
     - family: BarlowCondensed
       fonts:

@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../familia/models/hijo.dart';
+
 import '../../../../core/utils/student_accounts.dart';
 
 /// Lógica pura de la pantalla Gestión de Alumnos (admin): clasificación por
@@ -66,6 +68,15 @@ class AlumnoItem {
   final DateTime? createdAt;
   final DateTime? expirationDate;
 
+  /// Hijo a cargo de un apoderado (sin cuenta propia).
+  final bool esHijo;
+
+  /// Nombre del apoderado; solo en hijos.
+  final String? guardianName;
+
+  /// Edad cumplida; solo si hay fecha de nacimiento.
+  final int? edad;
+
   const AlumnoItem({
     required this.id,
     required this.name,
@@ -75,11 +86,31 @@ class AlumnoItem {
     required this.status,
     this.createdAt,
     this.expirationDate,
+    this.esHijo = false,
+    this.guardianName,
+    this.edad,
   }) : dialogName = dialogName ?? name;
 
-  factory AlumnoItem.fromData(String id, Map<String, dynamic> data) {
+  /// Línea bajo el nombre: el correo o, en un hijo, su apoderado.
+  String get subtitulo {
+    if (!esHijo) return email;
+    final partes = [
+      if (edad != null) '$edad años',
+      'Apoderado: ${guardianName ?? 'sin datos'}',
+    ];
+    return partes.join(' · ');
+  }
+
+  factory AlumnoItem.fromData(
+    String id,
+    Map<String, dynamic> data, {
+    String? guardianName,
+    DateTime? hoy,
+  }) {
     final created = data['createdAt'];
     final expiration = data['expirationDate'];
+    final birth = data['birthDate'];
+    final esHijo = data['accountType'] == 'dependent';
     return AlumnoItem(
       id: id,
       name: alumnoNameOf(data),
@@ -89,6 +120,11 @@ class AlumnoItem {
       status: alumnoStatusFromRaw(data['membershipStatus']),
       createdAt: created is Timestamp ? created.toDate() : null,
       expirationDate: expiration is Timestamp ? expiration.toDate() : null,
+      esHijo: esHijo,
+      guardianName: esHijo ? guardianName : null,
+      edad: esHijo && birth is Timestamp
+          ? edadCumplida(birth.toDate(), hoy ?? DateTime.now())
+          : null,
     );
   }
 }
@@ -106,12 +142,24 @@ String alumnoNameOf(Map<String, dynamic> data) {
 /// entrenan y ordena por registro más reciente primero (los registros nuevos quedan arriba;
 /// sin fecha, al final).
 List<AlumnoItem> buildAlumnos(
-  Iterable<MapEntry<String, Map<String, dynamic>>> docs,
-) {
+  Iterable<MapEntry<String, Map<String, dynamic>>> docs, {
+  DateTime? hoy,
+}) {
+  // Nombres por id, para resolver el apoderado de cada hijo sin otra
+  // lectura (la lista ya trae todos los documentos de users).
+  final nombres = {for (final doc in docs) doc.key: alumnoNameOf(doc.value)};
   final items = <AlumnoItem>[];
   for (final doc in docs) {
     if (!esCuentaDeAlumno(doc.value)) continue;
-    items.add(AlumnoItem.fromData(doc.key, doc.value));
+    final guardian = doc.value['guardianUid'];
+    items.add(
+      AlumnoItem.fromData(
+        doc.key,
+        doc.value,
+        guardianName: guardian is String ? nombres[guardian] : null,
+        hoy: hoy,
+      ),
+    );
   }
   items.sort((a, b) {
     final ca = a.createdAt;
@@ -208,8 +256,9 @@ String normalizeSearchText(String input) {
   return buffer.toString();
 }
 
-/// Filtra por estado (según el chip) y por texto (nombre o correo, sin
-/// distinguir tildes ni mayúsculas). Conserva el orden de entrada.
+/// Filtra por estado (según el chip) y por texto (nombre, correo o nombre
+/// del apoderado, sin distinguir tildes ni mayúsculas). Conserva el orden
+/// de entrada.
 List<AlumnoItem> filterAlumnos(
   Iterable<AlumnoItem> items, {
   AlumnosFilter filter = AlumnosFilter.todos,
@@ -221,7 +270,8 @@ List<AlumnoItem> filterAlumnos(
     if (status != null && item.status != status) return false;
     if (q.isEmpty) return true;
     return normalizeSearchText(item.name).contains(q) ||
-        normalizeSearchText(item.rawEmail).contains(q);
+        normalizeSearchText(item.rawEmail).contains(q) ||
+        normalizeSearchText(item.guardianName ?? '').contains(q);
   }).toList();
 }
 

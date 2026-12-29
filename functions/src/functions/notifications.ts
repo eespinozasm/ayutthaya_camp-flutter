@@ -14,6 +14,7 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
 import {collectTokens, sendToTokens} from "./fcmTokens";
+import {destinatarioDe} from "./dependientes";
 
 // ============================================================================
 // 1. Notificaciones inmediatas: se dispara al crear un doc en `notifications`
@@ -147,17 +148,14 @@ export const processScheduledNotifications = onSchedule(
           continue;
         }
 
-        const userDoc = await admin
-          .firestore()
-          .collection("users")
-          .doc(reminder.userId)
-          .get();
+        // Un recordatorio de un hijo va al apoderado, con su nombre.
+        const dest = await destinatarioDe(admin.firestore(), reminder.userId);
 
-        const tokens = userDoc.exists ? collectTokens(userDoc.data()) : [];
+        const tokens = dest.existe ? collectTokens(dest.data) : [];
         if (tokens.length === 0) {
           await doc.ref.update({
             sent: false,
-            error: userDoc.exists ?
+            error: dest.existe ?
               "FCM token no disponible" :
               "Usuario no encontrado",
             errorAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -174,9 +172,9 @@ export const processScheduledNotifications = onSchedule(
 
         promises.push(
           sendToTokens({
-            userId: reminder.userId,
+            userId: dest.userId,
             tokens,
-            title: reminder.title,
+            title: dest.prefijo + reminder.title,
             body: reminder.body,
             data: safeData,
             channelId: "class_reminders",

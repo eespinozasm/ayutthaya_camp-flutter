@@ -13,6 +13,11 @@ import 'package:ayutthaya_camp/core/ui/dash_style.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/viewmodels/auth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/pages/login_page.dart';
 import 'package:ayutthaya_camp/features/auth/presentation/widgets/session_home.dart';
+import 'package:ayutthaya_camp/features/bookings/viewmodels/booking_viewmodel.dart';
+import 'package:ayutthaya_camp/features/familia/models/hijo.dart';
+import 'package:ayutthaya_camp/features/familia/presentation/widgets/hijo_sheet.dart';
+import 'package:ayutthaya_camp/features/familia/presentation/widgets/mi_familia_section.dart';
+import 'package:ayutthaya_camp/features/familia/services/familia_service.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/growth_tiers.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/viewmodels/growth_viewmodel.dart';
 import 'package:ayutthaya_camp/features/growth/presentation/widgets/mi_camino_section.dart';
@@ -21,8 +26,11 @@ import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_sh
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_snack.dart';
 import 'package:ayutthaya_camp/features/dashboard/presentation/widgets/perfil_widgets.dart';
 
-/// Se cierra con `true` si el alumno pide repetir el recorrido guiado.
+/// Se cierra con `true` si el alumno pide repetir el recorrido guiado, o con
+/// [resultadoAgendar] si pidió agendar a un hijo (ya activado).
 class PerfilPage extends StatefulWidget {
+  static const resultadoAgendar = 'agendar';
+
   const PerfilPage({super.key});
 
   @override
@@ -43,6 +51,80 @@ class _PerfilPageState extends State<PerfilPage> {
   bool _isRequestingDeletion = false;
 
   final ImagePicker _picker = ImagePicker();
+  late final FamiliaService _familia = FamiliaService();
+
+  // ---------------------------------------------------------------------
+  // Mi familia
+  // ---------------------------------------------------------------------
+
+  Future<void> _agregarHijo() async {
+    final auth = context.read<AuthViewModel>();
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return;
+    final datos = await showDashSheet<DatosHijo>(
+      context,
+      builder: (_) => const HijoSheet(),
+    );
+    if (datos == null || !mounted) return;
+    try {
+      final id = await _familia.crearHijo(
+        guardianUid: uid,
+        schoolId: auth.schoolId,
+        nombre: datos.nombre,
+        apellido: datos.apellido,
+        sexo: datos.sexo,
+        birthDate: datos.nacimiento,
+      );
+      // Queda como perfil activo: lo siguiente que hace el apoderado suele
+      // ser agendarle una clase.
+      await auth.activarPerfil(id);
+      if (mounted) {
+        mostrarPerfilSnack(context, '${datos.nombre} ya está en tu familia');
+      }
+    } catch (e) {
+      debugPrint('Error creando hijo: $e');
+      if (mounted) {
+        mostrarPerfilSnack(
+          context,
+          'No pudimos guardar. Intenta de nuevo.',
+          kind: PerfilSnackKind.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _editarHijo(Hijo hijo) async {
+    final datos = await showDashSheet<DatosHijo>(
+      context,
+      builder: (_) => HijoSheet(inicial: hijo),
+    );
+    if (datos == null || !mounted) return;
+    try {
+      await _familia.editarHijo(
+        hijo.id,
+        nombre: datos.nombre,
+        apellido: datos.apellido,
+        sexo: datos.sexo,
+        birthDate: datos.nacimiento,
+      );
+      if (mounted) mostrarPerfilSnack(context, 'Datos actualizados');
+    } catch (e) {
+      debugPrint('Error editando hijo: $e');
+      if (mounted) {
+        mostrarPerfilSnack(
+          context,
+          'No pudimos guardar. Intenta de nuevo.',
+          kind: PerfilSnackKind.error,
+        );
+      }
+    }
+  }
+
+  /// Activa al hijo y cierra el perfil pidiendo ir a Agendar.
+  Future<void> _agendarHijo(Hijo hijo) async {
+    await context.read<AuthViewModel>().activarPerfil(hijo.id);
+    if (mounted) Navigator.of(context).pop(PerfilPage.resultadoAgendar);
+  }
 
   /// Función para actualizar el perfil
   Future<void> _refreshData() async {
@@ -410,7 +492,15 @@ class _PerfilPageState extends State<PerfilPage> {
       rankLabel: growth.uidCargado == null ? null : growth.rango.nombre,
       rankColor: tierParaRango(growth.rango.index).color,
       // Mi Camino: avatar, rango, racha y misiones
-      miCamino: const MiCaminoSection(),
+      miCamino: MiCaminoSection(sexo: auth.sexo),
+      // Mi familia: hijos a cargo del apoderado
+      miFamilia: MiFamiliaSection(
+        hijos: auth.hijos,
+        reservasDe: context.read<BookingViewModel>().getUserBookings,
+        onAgendar: _agendarHijo,
+        onEditar: _editarHijo,
+        onAgregar: _agregarHijo,
+      ),
       onRefresh: _refreshData,
       onBack: () => Navigator.of(context).pop(),
       onChangePhoto: _uploadProfilePhoto,

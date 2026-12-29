@@ -5,6 +5,7 @@ import '../../../../core/services/attendance_window.dart';
 import '../viewmodels/dashboard_viewmodel.dart';
 import 'perfil_page.dart';
 import '../../../auth/presentation/viewmodels/auth_viewmodel.dart';
+import '../../../familia/presentation/widgets/perfil_selector.dart';
 import '../../../bookings/viewmodels/booking_viewmodel.dart';
 import '../../../bookings/models/booking.dart';
 import '../../../schedules/viewmodels/class_schedule_viewmodel.dart';
@@ -56,13 +57,19 @@ class _DashboardPageState extends State<DashboardPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _cargarCamino());
   }
 
+  /// Perfil (alumno o hijo) cuyo Mi Camino está cargado en el inicio.
+  String? _caminoPerfilId;
+
   /// Carga (o refresca en silencio) el progreso de Mi Camino que resume el
   /// inicio. El ViewModel conserva el contenido anterior mientras recarga.
-  Future<void> _cargarCamino() async {
+  /// Con [forzar] no espera a que termine una carga anterior (cambio de
+  /// perfil activo o vuelta del perfil, que carga el del apoderado).
+  Future<void> _cargarCamino({bool forzar = false}) async {
     if (!mounted) return;
-    final uid = context.read<AuthViewModel>().currentUser?.uid;
+    final uid = context.read<AuthViewModel>().perfilActivoId;
     final growth = context.read<GrowthViewModel>();
-    if (uid != null && !growth.loading) await growth.cargar(uid);
+    _caminoPerfilId = uid;
+    if (uid != null && (forzar || !growth.loading)) await growth.cargar(uid);
   }
 
   Future<void> _loadHorariosHoy() async {
@@ -137,7 +144,15 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     }
 
-    final uid = context.watch<AuthViewModel>().currentUser?.uid;
+    final auth = context.watch<AuthViewModel>();
+    final uid = auth.currentUser?.uid;
+    final perfilId = auth.perfilActivoId;
+    if (perfilId != _caminoPerfilId) {
+      // Cambió el perfil activo: Mi Camino del inicio debe seguirlo.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _cargarCamino(forzar: true),
+      );
+    }
 
     // Datos del alumno / plan
     final planNombre = vm.planNombre ?? 'sin_plan';
@@ -231,6 +246,22 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // POR QUIÉN OPERA LA APP (solo apoderados con hijos)
+                    if (auth.tieneHijos && uid != null) ...[
+                      PerfilSelector(
+                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+                        opciones: opcionesDePerfil(
+                          uid: uid,
+                          nombrePropio: auth.perfilActivoEsHijo
+                              ? (auth.currentUser?.displayName ?? '')
+                              : auth.perfilActivoNombre,
+                          hijos: auth.hijos,
+                        ),
+                        activoId: perfilId,
+                        onSelect: auth.activarPerfil,
+                      ),
+                    ],
+
                     // ANUNCIOS DEL GIMNASIO
                     const AnnouncementsBanner(),
 
@@ -255,6 +286,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
                     // PRÓXIMA CLASE + SEMANA
                     _AgendaSection(
+                      key: ValueKey('agenda_$perfilId'),
                       horariosHoy: _horariosHoy,
                       primeraVez: asistidas == 0,
                       onAgendar: () => widget.onNavigateToAgendar?.call(),
@@ -298,11 +330,17 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _abrirPerfil() async {
-    final repetirRecorrido = await Navigator.of(
+    final resultado = await Navigator.of(
       context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const PerfilPage()));
-    if (repetirRecorrido == true && mounted) {
+    ).push<Object>(MaterialPageRoute(builder: (_) => const PerfilPage()));
+    if (!mounted) return;
+    // El perfil carga el Mi Camino del apoderado; el inicio vuelve al del
+    // perfil activo.
+    _cargarCamino(forzar: true);
+    if (resultado == true) {
       TourHost.maybeOf(context)?.iniciar();
+    } else if (resultado == PerfilPage.resultadoAgendar) {
+      widget.onNavigateToAgendar?.call();
     }
   }
 }
@@ -924,6 +962,7 @@ class _AgendaSection extends StatefulWidget {
   final VoidCallback onAgendar;
 
   const _AgendaSection({
+    super.key,
     required this.horariosHoy,
     required this.primeraVez,
     required this.onAgendar,
@@ -939,7 +978,7 @@ class _AgendaSectionState extends State<_AgendaSection> {
   @override
   void initState() {
     super.initState();
-    final uid = context.read<AuthViewModel>().currentUser?.uid;
+    final uid = context.read<AuthViewModel>().perfilActivoId;
     if (uid != null) {
       _stream = context.read<BookingViewModel>().getUserBookings(uid);
     }

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../models/booking.dart';
 import 'qr_checkin_rules.dart';
+import '../../schedules/models/publico_clase.dart';
 import '../../schedules/models/schedule_override.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/config/app_constants.dart';
@@ -53,6 +54,9 @@ class BookingService {
 
       // Verificar límite de clases del plan del usuario
       await _checkClassLimit(booking.userId, booking.classDate);
+
+      // Verificar que la clase sea para este alumno (mujeres / niños)
+      await _checkPublico(booking);
 
       // Verificar que no haya duplicados (mismo usuario, mismo horario, misma fecha)
       final existingBookings = await _firestore
@@ -505,7 +509,29 @@ class BookingService {
     };
   }
 
-  /// Verificar límite de clases según el plan del usuario
+  /// Lanza si el público de la clase excluye al alumno (p. ej. Muay Ying y
+  /// un hombre, o una clase de adultos y un hijo). La lista de Agendar ya la
+  /// muestra bloqueada; esto cubre a las versiones viejas de la app y
+  /// cualquier otro camino. Siempre lee el perfil: un hijo tampoco puede
+  /// reservar las clases "para todos".
+  Future<void> _checkPublico(Booking booking) async {
+    final horario = await _firestore
+        .collection('class_schedules')
+        .doc(booking.scheduleId)
+        .get();
+    final publico = PublicoClase.fromKey(
+      horario.data()?['audience'] as String?,
+    );
+    final usuario = await _firestore
+        .collection('users')
+        .doc(booking.userId)
+        .get();
+    final motivo = motivoBloqueo(perfilDeUsuario(usuario.data()), publico);
+    if (motivo != null) {
+      throw Exception('No puedes agendar esta clase: ${motivo.toLowerCase()}');
+    }
+  }
+
   Future<void> _checkClassLimit(String userId, DateTime classDate) async {
     try {
       // Obtener información del usuario
@@ -667,7 +693,13 @@ class BookingService {
       final now = ahora ?? DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
 
-      final clases = await _clasesDeHoy(now, today);
+      // Solo las clases que este alumno puede tomar (mujeres / niños).
+      final perfilDoc = await _firestore.collection('users').doc(userId).get();
+      final perfil = perfilDeUsuario(perfilDoc.data());
+      final clases = [
+        for (final c in await _clasesDeHoy(now, today))
+          if (puedeAgendar(perfil, c.publico)) c,
+      ];
       if (clases.isEmpty) {
         throw Exception('No hay clases programadas para hoy');
       }
@@ -813,6 +845,7 @@ class BookingService {
         int.parse(partes[1]),
       ),
       esPrimeraDelDia: AttendanceWindow.esPrimeraClaseDelDia(time, horas),
+      publico: PublicoClase.fromKey(data['audience'] as String?),
     );
   }
 

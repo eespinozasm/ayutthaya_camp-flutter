@@ -13,6 +13,30 @@ env:
   FLUTTER_VERSION: '3.41.7'
 
 jobs:
+  # Decide si el PR toca algo que afecte al build iOS. Compilar iOS en
+  # cada PR costaba ~20 min de runner macOS y hacía cola con el release.
+  changes:
+    name: Archivos cambiados
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detectar cambios iOS
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            ios:
+              - 'ios/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - 'lib/firebase_options*.dart'
+              - '.github/workflows/ci.yml'
+
   code-quality:
     name: Code Quality & Security
     runs-on: ubuntu-latest
@@ -124,12 +148,14 @@ jobs:
   build-ios:
     name: Build iOS
     runs-on: macos-15
-    needs: code-quality
+    needs: [code-quality, changes]
+    # Siempre en push a main; en PR solo si cambió algo de iOS/pubspec.
+    # Sin check obligatorio en main, un job saltado no bloquea el merge.
+    if: github.event_name == 'push' || needs.changes.outputs.ios == 'true'
     timeout-minutes: 45
-    # Mismo grupo que Release iOS: se turnan el runner macOS en vez de
-    # competir (GitHub cancelaba al que quedaba esperando runner).
+    # Un solo Build iOS a la vez; el Release iOS tiene su propio grupo.
     concurrency:
-      group: macos-build
+      group: ci-build-ios
       cancel-in-progress: false
 
     steps:

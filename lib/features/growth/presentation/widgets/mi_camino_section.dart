@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/services/ranking_service.dart';
+import '../../../schedules/models/publico_clase.dart';
 import '../growth_tiers.dart';
 import '../viewmodels/growth_viewmodel.dart';
 import 'fighter_avatar.dart';
@@ -19,7 +20,10 @@ class MiCaminoSection extends StatefulWidget {
   /// viene precargado con este uid.
   final String? uidOverride;
 
-  const MiCaminoSection({super.key, this.uidOverride});
+  /// Sexo del perfil cuyo camino se muestra: una mujer ve a la peleadora.
+  final SexoAlumno? sexo;
+
+  const MiCaminoSection({super.key, this.uidOverride, this.sexo});
 
   @override
   State<MiCaminoSection> createState() => _MiCaminoSectionState();
@@ -50,7 +54,7 @@ class _MiCaminoSectionState extends State<MiCaminoSection> {
     final rango = vm.rankUpPendiente;
     if (rango == null || _overlayEnPantalla) return;
     _overlayEnPantalla = true;
-    await RankUpOverlay.mostrar(context, rango);
+    await RankUpOverlay.mostrar(context, rango, sexo: widget.sexo);
     await vm.confirmarRankUpVisto();
     _overlayEnPantalla = false;
   }
@@ -90,7 +94,11 @@ class _MiCaminoSectionState extends State<MiCaminoSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: FighterAvatar(tier: tier, progreso: progreso),
+              child: FighterAvatar(
+                tier: tier,
+                progreso: progreso,
+                sexo: widget.sexo,
+              ),
             ),
             const SizedBox(height: 14),
             RankProgressCard(

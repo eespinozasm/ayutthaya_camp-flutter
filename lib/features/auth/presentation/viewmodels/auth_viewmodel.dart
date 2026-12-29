@@ -118,6 +118,11 @@ class AuthViewModel extends ChangeNotifier {
   DateTime? get perfilActivoVence =>
       hijoActivo?.expirationDate ?? _expirationDate;
 
+  /// Sexo del perfil activo: el del hijo seleccionado o el propio. Decide
+  /// si Mi camino muestra a la peleadora.
+  SexoAlumno? get perfilActivoSexo =>
+      perfilActivoEsHijo ? hijoActivo?.sexo : sexo;
+
   /// Lo que necesita Agendar para decidir qué clases habilita.
   PerfilAgendable get perfilAgendable =>
       hijoActivo?.perfilAgendable ?? PerfilAgendable(sexo: sexo);

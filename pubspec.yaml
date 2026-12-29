@@ -54,6 +54,9 @@ flutter:
     - assets/growth/tier1_cut.webp
     - assets/growth/tier2_cut.webp
     - assets/growth/tier3_cut.webp
+    - assets/growth/tier1_mujer_cut.webp
+    - assets/growth/tier2_mujer_cut.webp
+    - assets/growth/tier3_mujer_cut.webp
   fonts:
     - family: BarlowCondensed
       fonts:

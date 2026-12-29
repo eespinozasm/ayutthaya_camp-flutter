@@ -492,7 +492,7 @@ class _PerfilPageState extends State<PerfilPage> {
       rankLabel: growth.uidCargado == null ? null : growth.rango.nombre,
       rankColor: tierParaRango(growth.rango.index).color,
       // Mi Camino: avatar, rango, racha y misiones
-      miCamino: const MiCaminoSection(),
+      miCamino: MiCaminoSection(sexo: auth.sexo),
       // Mi familia: hijos a cargo del apoderado
       miFamilia: MiFamiliaSection(
         hijos: auth.hijos,

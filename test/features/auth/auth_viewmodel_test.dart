@@ -115,6 +115,7 @@ void main() {
       expect(vm.tieneHijos, isFalse);
       expect(vm.perfilActivoId, 'ana');
       expect(vm.perfilActivoEsHijo, isFalse);
+      expect(vm.perfilActivoSexo, SexoAlumno.mujer);
       expect(vm.perfilAgendable, const PerfilAgendable(sexo: SexoAlumno.mujer));
     });
 
@@ -135,6 +136,7 @@ void main() {
       expect(vm.perfilActivoId, 'h1');
       expect(vm.perfilActivoEsHijo, isTrue);
       expect(vm.perfilActivoNombre, 'Mateo');
+      expect(vm.perfilActivoSexo, SexoAlumno.hombre, reason: 'sexo del hijo');
       expect(vm.perfilActivoEmail, 'ana@a.cl', reason: 'contacto = apoderado');
       expect(
         vm.perfilAgendable,

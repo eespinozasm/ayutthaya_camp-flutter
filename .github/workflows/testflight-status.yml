@@ -59,6 +59,18 @@ jobs:
               lines.append(f"| {version} ({a['version']}) | {a['processingState']} | {a['uploadedDate']} | {a['expired']} |")
           if not builds:
               lines.append("| (ninguna) | | | |")
+          # Estado de la versión en App Store (revisión / publicada).
+          v = requests.get(
+              f"https://api.appstoreconnect.apple.com/v1/apps/{os.environ['APP_ID']}/appStoreVersions",
+              headers={"Authorization": f"Bearer {token}"},
+              params={"filter[versionString]": version, "filter[platform]": "IOS",
+                      "fields[appStoreVersions]": "versionString,appVersionState,createdDate,releaseType"},
+              timeout=30)
+          v.raise_for_status()
+          lines += ["", "| Versión App Store | Estado | Creada | Publicación |", "|---|---|---|---|"]
+          for av in v.json().get("data", []):
+              a = av["attributes"]
+              lines.append(f"| {a['versionString']} | {a.get('appVersionState')} | {a.get('createdDate')} | {a.get('releaseType')} |")
           out = "\n".join(lines)
           print(out)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:

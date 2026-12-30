@@ -4,7 +4,7 @@ import '../../../../core/ui/dash_components.dart';
 import '../../../../core/ui/dash_style.dart';
 import '../../../schedules/models/publico_clase.dart';
 
-/// Selector Mujer / Hombre con etiqueta "SEXO", texto de ayuda y validación
+/// Selector Peleadora / Peleador con una pregunta como etiqueta, texto de ayuda y validación
 /// de formulario (obligatorio). Mismo aspecto que un DashTextField.
 class SexoSelector extends StatelessWidget {
   final SexoAlumno? value;
@@ -12,12 +12,16 @@ class SexoSelector extends StatelessWidget {
   final String? ayuda;
   final bool enabled;
 
+  /// Pregunta sobre el control. Para un hijo: '¿CÓMO SE REPRESENTA?'.
+  final String etiqueta;
+
   const SexoSelector({
     super.key,
     required this.value,
     required this.onChanged,
     this.ayuda,
     this.enabled = true,
+    this.etiqueta = '¿CÓMO TE REPRESENTAS?',
   });
 
   static const _opciones = [SexoAlumno.mujer, SexoAlumno.hombre];
@@ -29,14 +33,14 @@ class SexoSelector extends StatelessWidget {
     // corre antes de que este widget reciba el valor nuevo del padre.
     return FormField<SexoAlumno>(
       initialValue: value,
-      validator: (v) => v == null ? 'Elige una opción' : null,
+      validator: (v) => v == null ? 'Elige tu peleador' : null,
       builder: (state) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 6),
             child: Text(
-              'SEXO',
+              etiqueta,
               style: dashDisplay(
                 size: 14,
                 weight: FontWeight.w700,

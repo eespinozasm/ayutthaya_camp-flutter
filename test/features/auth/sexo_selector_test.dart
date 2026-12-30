@@ -23,9 +23,9 @@ void main() {
           ),
         ),
       );
-      expect(find.text('SEXO'), findsOneWidget);
-      expect(find.text('MUJER'), findsOneWidget);
-      expect(find.text('HOMBRE'), findsOneWidget);
+      expect(find.text('¿CÓMO TE REPRESENTAS?'), findsOneWidget);
+      expect(find.text('PELEADORA'), findsOneWidget);
+      expect(find.text('PELEADOR'), findsOneWidget);
       expect(find.text('Define qué clases puedes agendar.'), findsOneWidget);
     });
 
@@ -34,7 +34,7 @@ void main() {
       await tester.pumpWidget(
         _app(SexoSelector(value: null, onChanged: (v) => elegido = v)),
       );
-      await tester.tap(find.text('HOMBRE'));
+      await tester.tap(find.text('PELEADOR'));
       await tester.pump();
       expect(elegido, SexoAlumno.hombre);
     });
@@ -53,7 +53,7 @@ void main() {
       );
       expect(formKey.currentState!.validate(), isFalse);
       await tester.pump();
-      expect(find.text('Elige una opción'), findsOneWidget);
+      expect(find.text('Elige tu peleador'), findsOneWidget);
     });
 
     testWidgets('con valor, validar pasa y no hay error', (tester) async {
@@ -68,7 +68,7 @@ void main() {
       );
       expect(formKey.currentState!.validate(), isTrue);
       await tester.pump();
-      expect(find.text('Elige una opción'), findsNothing);
+      expect(find.text('Elige tu peleador'), findsNothing);
     });
   });
 }

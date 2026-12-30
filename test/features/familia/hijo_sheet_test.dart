@@ -80,9 +80,10 @@ void main() {
 
     await tester.tap(find.text('GUARDAR'));
     await tester.pumpAndSettle();
-    expect(find.text('Elige el sexo'), findsOneWidget);
+    expect(find.text('¿CÓMO SE REPRESENTA?'), findsOneWidget);
+    expect(find.text('Elige su peleador'), findsOneWidget);
 
-    await tester.tap(find.text('HOMBRE'));
+    await tester.tap(find.text('PELEADOR'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('GUARDAR'));
     await tester.pumpAndSettle();

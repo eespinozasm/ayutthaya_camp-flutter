@@ -98,7 +98,7 @@ void main() {
           sexo: null,
           hoy: hoy,
         ),
-        'Elige el sexo',
+        'Elige su peleador',
       );
     });
 

@@ -73,7 +73,7 @@ void main() {
     expect(find.text('MI FAMILIA'), findsOneWidget);
     expect(find.text('1 hijo/a'), findsOneWidget);
     expect(find.text('MATEO ROJAS'), findsOneWidget);
-    expect(find.text('8 años · Hombre · Activo'), findsOneWidget);
+    expect(find.text('8 años · Peleador · Activo'), findsOneWidget);
     expect(find.text('2'), findsOneWidget, reason: 'clases este mes');
     expect(find.text('próxima · 17:00'), findsOneWidget);
 

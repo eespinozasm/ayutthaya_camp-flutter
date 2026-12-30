@@ -74,9 +74,9 @@ class _CompletarSexoPageState extends State<CompletarSexoPage> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: AuthSubtitle(
-                  'Algunas clases son solo para mujeres (Muay Ying). '
-                  'Dinos tu sexo para mostrarte las clases que puedes '
-                  'agendar. Se pide una sola vez.',
+                  'Elige tu peleador para mostrarte las clases que puedes '
+                  'agendar: Muay Ying es para peleadoras. '
+                  'Se pide una sola vez.',
                 ),
               ),
               const SizedBox(height: 26),

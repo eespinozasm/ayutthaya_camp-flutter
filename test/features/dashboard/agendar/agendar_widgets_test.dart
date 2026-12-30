@@ -176,14 +176,14 @@ void main() {
             instructor: 'Dante',
             cupos: cuposInfo(capacidad: 20, inscritos: 3),
             accion: AgendarAccion.bloqueada,
-            motivoBloqueo: 'Solo para mujeres',
+            motivoBloqueo: 'Solo para peleadoras',
             onBook: () {},
           ),
         ),
       );
 
       expect(find.text('NO DISPONIBLE'), findsOneWidget);
-      expect(find.text('Solo para mujeres'), findsOneWidget);
+      expect(find.text('Solo para peleadoras'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
       expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0.5);
       expect(tester.takeException(), isNull);

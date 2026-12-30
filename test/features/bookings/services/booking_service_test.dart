@@ -666,7 +666,7 @@ void main() {
     test('un hombre no puede reservar Muay Ying', () async {
       await expectLater(
         service.createBooking(reserva('juan', 'ying')),
-        throwsA(predicate((e) => e.toString().contains('solo para mujeres'))),
+        throwsA(predicate((e) => e.toString().contains('solo para peleadoras'))),
       );
       final reservas = await db
           .collection('bookings')

@@ -32,7 +32,8 @@ enum SexoAlumno {
 
   String get key => this == SexoAlumno.mujer ? 'female' : 'male';
 
-  String get etiqueta => this == SexoAlumno.mujer ? 'Mujer' : 'Hombre';
+  /// Cómo se muestra en la app: el alumno elige a su peleador/a.
+  String get etiqueta => this == SexoAlumno.mujer ? 'Peleadora' : 'Peleador';
 
   static SexoAlumno? fromKey(String? key) => switch (key) {
     'female' => SexoAlumno.mujer,
@@ -74,7 +75,7 @@ String? motivoBloqueo(PerfilAgendable perfil, PublicoClase publico) {
   return switch (publico) {
     PublicoClase.todos => null,
     PublicoClase.mujeres =>
-      perfil.sexo == SexoAlumno.mujer ? null : 'Solo para mujeres',
+      perfil.sexo == SexoAlumno.mujer ? null : 'Solo para peleadoras',
     PublicoClase.ninos => 'Solo para niños',
   };
 }

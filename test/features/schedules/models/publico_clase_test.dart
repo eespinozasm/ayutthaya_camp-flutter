@@ -37,7 +37,7 @@ void main() {
     test('tabla de la spec', () {
       // Adulto hombre
       expect(motivoBloqueo(hombre, PublicoClase.todos), isNull);
-      expect(motivoBloqueo(hombre, PublicoClase.mujeres), 'Solo para mujeres');
+      expect(motivoBloqueo(hombre, PublicoClase.mujeres), 'Solo para peleadoras');
       expect(motivoBloqueo(hombre, PublicoClase.ninos), 'Solo para niños');
       // Adulto mujer
       expect(motivoBloqueo(mujer, PublicoClase.todos), isNull);
@@ -51,7 +51,7 @@ void main() {
 
     test('adulto sin sexo declarado: todos sí, mujeres no', () {
       expect(motivoBloqueo(sinSexo, PublicoClase.todos), isNull);
-      expect(motivoBloqueo(sinSexo, PublicoClase.mujeres), 'Solo para mujeres');
+      expect(motivoBloqueo(sinSexo, PublicoClase.mujeres), 'Solo para peleadoras');
     });
 
     test('puedeAgendar es motivoBloqueo == null', () {

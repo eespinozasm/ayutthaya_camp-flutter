@@ -152,6 +152,7 @@ class _HijoSheetState extends State<HijoSheet> {
         ),
         const SizedBox(height: 14),
         SexoSelector(
+          etiqueta: '¿CÓMO SE REPRESENTA?',
           value: _sexo,
           onChanged: (v) => setState(() {
             _sexo = v;

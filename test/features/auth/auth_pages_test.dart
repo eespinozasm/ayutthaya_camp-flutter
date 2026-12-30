@@ -509,17 +509,16 @@ void main() {
     testWidgets('pide el sexo entre el email y la contraseña', (tester) async {
       await abrir(tester, await _conEscuelas());
 
-      expect(find.text('SEXO'), findsOneWidget);
-      expect(find.text('MUJER'), findsOneWidget);
-      expect(find.text('HOMBRE'), findsOneWidget);
+      expect(find.text('PELEADORA'), findsOneWidget);
+      expect(find.text('PELEADOR'), findsOneWidget);
       expect(
         find.text(
-          'Define qué clases puedes agendar. '
-          'Las clases de Muay Ying son solo para mujeres.',
+          'Define qué clases puedes agendar: '
+          'Muay Ying es para peleadoras.',
         ),
         findsOneWidget,
       );
-      final ySexo = tester.getTopLeft(find.text('SEXO')).dy;
+      final ySexo = tester.getTopLeft(find.text('PELEADORA')).dy;
       expect(
         ySexo,
         greaterThan(tester.getTopLeft(_campo('Confirmar email')).dy),
@@ -533,11 +532,11 @@ void main() {
       await tester.tap(find.text('CREAR CUENTA'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Elige una opción'), findsOneWidget);
+      expect(find.text('Elige tu peleador'), findsOneWidget);
 
-      await tester.tap(find.text('MUJER'));
+      await tester.tap(find.text('PELEADORA'));
       await tester.pumpAndSettle();
-      expect(find.text('Elige una opción'), findsNothing);
+      expect(find.text('Elige tu peleador'), findsNothing);
     });
 
     for (final ancho in [375.0, 320.0]) {
@@ -1323,9 +1322,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('UN DATO MÁS'), findsOneWidget);
-      expect(find.text('SEXO'), findsOneWidget);
-      expect(find.text('MUJER'), findsOneWidget);
-      expect(find.text('HOMBRE'), findsOneWidget);
+      expect(find.text('PELEADORA'), findsOneWidget);
+      expect(find.text('PELEADOR'), findsOneWidget);
       expect(find.text('GUARDAR Y CONTINUAR'), findsOneWidget);
       expect(find.text('Cerrar sesión'), findsOneWidget);
       expect(tester.widget<PopScope>(find.byType(PopScope)).canPop, isFalse);
@@ -1341,10 +1339,10 @@ void main() {
 
       await tester.tap(find.text('GUARDAR Y CONTINUAR'));
       await tester.pumpAndSettle();
-      expect(find.text('Elige una opción'), findsOneWidget);
+      expect(find.text('Elige tu peleador'), findsOneWidget);
       expect(vm.sexosGuardados, isEmpty);
 
-      await tester.tap(find.text('MUJER'));
+      await tester.tap(find.text('PELEADORA'));
       await tester.pump();
       await tester.tap(find.text('GUARDAR Y CONTINUAR'));
       await tester.pumpAndSettle();

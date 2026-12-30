@@ -1,7 +1,3 @@
 Novedades de esta versión:
-- Hijos a cargo: desde tu perfil puedes agregar a tus hijos/as (nombre, fecha de nacimiento y sexo) y editarlos.
-- Reserva por ellos: en Inicio y Agendar eliges a quién agendar (tú o un hijo/a); las clases Kids muestran "Reservar a" seguido del nombre del hijo/a.
-- Mis clases, el check-in QR y los pagos siguen al perfil elegido.
-- Los avisos de las clases de tus hijos te llegan a ti, con su nombre al inicio.
-- El panel de administración muestra a los hijos con su edad y apoderado.
-- Mi camino: las alumnas (y las hijas) ven a una peleadora en vez del luchador.
+- Al registrarte o agregar un hijo/a ya no se pregunta el sexo: eliges cómo te representas, Peleadora o Peleador.
+- Textos de las clases Muay Ying actualizados.

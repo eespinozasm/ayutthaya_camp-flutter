@@ -464,8 +464,8 @@ class _RegisterPageState extends State<RegisterPage> {
               value: _sexo,
               enabled: !isFormBusy,
               ayuda:
-                  'Define qué clases puedes agendar. '
-                  'Las clases de Muay Ying son solo para mujeres.',
+                  'Define qué clases puedes agendar: '
+                  'Muay Ying es para peleadoras.',
               onChanged: (v) => setState(() => _sexo = v),
             ),
           ),

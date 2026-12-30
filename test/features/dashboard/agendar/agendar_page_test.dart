@@ -380,7 +380,7 @@ void main() {
 
       expect(find.text('RESERVAR'), findsOneWidget); // la de las 21:00
       expect(find.text('NO DISPONIBLE'), findsNWidgets(2));
-      expect(find.text('Solo para mujeres'), findsOneWidget);
+      expect(find.text('Solo para peleadoras'), findsOneWidget);
       expect(find.text('Solo para niños'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

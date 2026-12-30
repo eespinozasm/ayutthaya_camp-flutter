@@ -99,6 +99,6 @@ String? validarDatosHijo({
   if (edadCumplida(nacimiento, hoy) >= 18) {
     return 'Un hijo/a debe ser menor de 18 años';
   }
-  if (sexo == null) return 'Elige el sexo';
+  if (sexo == null) return 'Elige su peleador';
   return null;
 }
